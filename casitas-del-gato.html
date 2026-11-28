@@ -1,0 +1,409 @@
+<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Las Casitas del Gato</title><style>:root{color-scheme:light;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}body{margin:0;font:14px system-ui,sans-serif}img{max-width:100%}[hidden]{display:none!important}</style></head><body>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito+Sans:opsz,wght@6..12,400;6..12,600;6..12,700&family=JetBrains+Mono:wght@400;600&display=swap">
+<style>
+/* Layout: panel del examinador (Aplicar / Progreso) + pradera a pantalla completa con 9 casitas en posiciones irregulares fijas */
+:root{
+  --bg:#f2f5f0; --surface:#ffffff; --fg:#1f2a22; --muted:#5f6d63; --line:#d9e2da; --meadow:#e3efd9;
+  --roof:#c8553d; --wall:#f6e7c8; --door:#6b4a2f; --cat:#f08a24; --ok:#1f9d55; --bad:#d6312b; --accent:#2f7d6d; --fwd:#2a6fdb; --bwd:#8e5bd8;
+  --f-display:"Fredoka",system-ui,sans-serif; --f-body:"Nunito Sans",system-ui,sans-serif; --f-mono:"JetBrains Mono",ui-monospace,monospace;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#121712; --surface:#1b221c; --fg:#e7eee8; --muted:#9aa89e; --line:#2e3a31; --meadow:#16231a;
+  --roof:#e0705a; --wall:#efdcb5; --door:#7b5636; --cat:#f5a04a; --ok:#3cc274; --bad:#ef5149; --accent:#5fb7a3; --fwd:#6c9ff0; --bwd:#a77ce8; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#121712; --surface:#1b221c; --fg:#e7eee8; --muted:#9aa89e; --line:#2e3a31; --meadow:#16231a;
+  --roof:#e0705a; --wall:#efdcb5; --door:#7b5636; --cat:#f5a04a; --ok:#3cc274; --bad:#ef5149; --accent:#5fb7a3; --fwd:#6c9ff0; --bwd:#a77ce8; color-scheme:dark}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{background:var(--bg);color:var(--fg);font-family:var(--f-body);font-size:15px;line-height:1.5}
+.wrap{max-width:1040px;margin:0 auto;padding-block:20px 48px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+header{display:flex;flex-wrap:wrap;align-items:center;gap:12px 24px;justify-content:space-between;margin-bottom:20px}
+.brand{display:flex;align-items:center;gap:12px}
+.brand h1{font-family:var(--f-display);font-weight:700;font-size:1.6rem;margin:0}
+.brand small{display:block;color:var(--muted);font-size:.85rem}
+.tabs{display:flex;gap:4px;background:var(--surface);border:1px solid var(--line);border-radius:999px;padding:4px}
+.tabs button{border:0;background:none;font:600 .95rem var(--f-body);color:var(--muted);padding:10px 18px;border-radius:999px;cursor:pointer;min-height:44px}
+.tabs button[aria-selected="true"]{background:var(--fg);color:var(--bg)}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.grid{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,.9fr);gap:20px}
+@media (max-width:760px){.grid{grid-template-columns:minmax(0,1fr)}}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:20px;min-width:0}
+h2{font-family:var(--f-display);font-weight:600;font-size:1.2rem;margin:0 0 12px}
+h3{font-size:.78rem;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin:18px 0 8px}
+label{display:block;font-weight:600;font-size:.88rem;margin-bottom:4px}
+input,select,textarea{width:100%;font:inherit;font-size:16px;color:var(--fg);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:10px 12px;min-height:44px}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.fields{display:flex;flex-direction:column;gap:12px}
+.check{display:flex;gap:10px;align-items:center;font-weight:600;min-height:36px}.check input{width:22px;height:22px;min-height:0}
+.btn{font:700 1rem var(--f-body);border:0;border-radius:10px;padding:12px 20px;min-height:48px;cursor:pointer;background:var(--accent);color:#fff}
+.btn.alt{background:var(--surface);color:var(--fg);border:1px solid var(--line)}
+.btns{display:flex;flex-wrap:wrap;gap:10px;margin-top:16px}
+ol.steps{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:6px;font-size:.92rem}
+.spec{font-family:var(--f-mono);font-size:.8rem;color:var(--muted);display:grid;grid-template-columns:auto 1fr;gap:2px 14px;margin:0}
+.spec dt{color:var(--fg)}.spec dd{margin:0}
+.note{color:var(--muted);font-size:.85rem}
+.msg{margin-top:10px;font-size:.9rem;min-height:1.3em}.msg.err{color:var(--bad)}
+/* pradera */
+#stage{position:fixed;inset:0;z-index:50;background:var(--meadow);touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;overflow:hidden;overscroll-behavior:none;padding:calc(56px + env(safe-area-inset-top,0px)) calc(16px + env(safe-area-inset-right,0px)) calc(16px + env(safe-area-inset-bottom,0px)) calc(16px + env(safe-area-inset-left,0px));display:flex;align-items:center;justify-content:center}
+#field{position:relative;width:min(100%,calc((100vh - 90px) * 1.45));aspect-ratio:1.45/1;max-height:100%}
+.house{position:absolute;width:17%;aspect-ratio:1/1.05;transform:translate(-50%,-50%);background:none;border:0;padding:0;cursor:pointer;touch-action:none}
+.house svg{width:100%;height:100%;display:block;overflow:visible}
+.house .cat{transition:transform .25s cubic-bezier(.3,1.6,.5,1);transform:translateY(40%) scale(.2);transform-origin:50% 100%;opacity:0}
+.house.show .cat{transform:none;opacity:1}
+.house.tap{animation:pop .25s}
+@keyframes pop{50%{transform:translate(-50%,-50%) scale(.92)}}
+.house.ok .halo{opacity:1;stroke:var(--ok)}.house.bad .halo{opacity:1;stroke:var(--bad)}
+.halo{opacity:0;fill:none;stroke-width:6}
+@media (prefers-reduced-motion:reduce){.house .cat{transition:none}.house.tap{animation:none}}
+.banner{position:absolute;top:calc(12px + env(safe-area-inset-top,0px));left:50%;transform:translateX(-50%);font:700 clamp(1.1rem,3vw,1.6rem) var(--f-display);background:var(--surface);border:3px solid var(--line);border-radius:999px;padding:4px 20px;white-space:nowrap}
+.fb{position:absolute;top:calc(60px + env(safe-area-inset-top,0px));left:0;right:0;text-align:center;font:700 clamp(1.5rem,4vw,2.3rem) var(--f-display);pointer-events:none;z-index:2}
+#stageMsg{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;text-align:center;padding:24px;background:var(--meadow);z-index:4}
+#stageMsg h2{font-size:clamp(1.6rem,5vw,2.6rem)}
+#stageMsg p{font-size:1.15rem;max-width:42ch;margin:0}
+#stageMsg .examiner{font-size:.9rem;color:var(--muted);max-width:52ch}
+.exit{position:absolute;top:calc(10px + env(safe-area-inset-top,0px));right:calc(10px + env(safe-area-inset-right,0px));font:600 .8rem var(--f-body);background:var(--surface);color:var(--muted);border:1px solid var(--line);border-radius:8px;padding:8px 12px;cursor:pointer;z-index:5;opacity:.7}
+.stars{position:absolute;top:calc(12px + env(safe-area-inset-top,0px));left:calc(14px + env(safe-area-inset-left,0px));font-size:1.3rem}
+/* progreso */
+.toolbar{display:flex;flex-wrap:wrap;gap:12px;align-items:end;margin-bottom:16px}.toolbar > div{min-width:180px;flex:1}
+.kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:16px}
+@media (max-width:700px){.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.kpi{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:14px}
+.kpi b{display:block;font-family:var(--f-display);font-size:1.6rem;font-variant-numeric:tabular-nums}
+.kpi span{font-size:.8rem;color:var(--muted)}.kpi em{font-style:normal;font-size:.8rem;font-weight:700}
+.up{color:var(--ok)}.down{color:var(--bad)}
+.charts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin-bottom:16px}
+@media (max-width:760px){.charts{grid-template-columns:minmax(0,1fr)}}
+.chart svg{width:100%;height:auto;display:block}
+.chart svg text{fill:var(--muted);font:11px var(--f-mono)}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:.8rem;color:var(--muted);margin-top:6px}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px;vertical-align:-1px}
+.tablewrap{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:.85rem;font-variant-numeric:tabular-nums}
+th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);white-space:nowrap}
+th{font-size:.72rem;text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}
+td button{font:600 .8rem var(--f-body);background:none;border:1px solid var(--line);color:var(--fg);border-radius:6px;padding:6px 10px;cursor:pointer;min-height:34px}
+tr.sel td{background:var(--bg)}
+td.ok{color:var(--ok);font-weight:700}td.no{color:var(--bad)}
+.empty{padding:32px;text-align:center;color:var(--muted)}
+.chip{display:inline-block;padding:1px 8px;border-radius:999px;font-size:.75rem;font-weight:700;background:var(--bg);border:1px solid var(--line)}
+.chip.warn{color:var(--cat)}
+.report{max-width:72ch}.report p{margin:0 0 12px}.report h3{margin-top:20px}
+.report .meta{font-family:var(--f-mono);font-size:.8rem;color:var(--muted);margin-bottom:14px}
+.mapmini{display:inline-block;width:64px;vertical-align:middle}
+</style>
+
+<div class="wrap">
+  <header>
+    <a href="index.html" class="back" style="font-weight:700;color:inherit;text-decoration:none;margin-right:4px" aria-label="Volver al inicio">← Inicio</a><div class="brand">
+      <span id="logo" style="width:46px;display:block"></span>
+      <div><h1>Las Casitas del Gato</h1><small>Memoria de trabajo visoespacial (tipo Corsi) · 2 a 6 años</small></div>
+    </div>
+    <div class="tabs" role="tablist">
+      <button role="tab" id="tabRun" aria-selected="true">Aplicar prueba</button>
+      <button role="tab" id="tabProg" aria-selected="false">Progreso</button>
+    </div>
+  </header>
+
+  <section id="viewRun" class="grid">
+    <div class="panel">
+      <h2>Nueva sesión</h2>
+      <form id="setup" class="fields">
+        <div class="row">
+          <div><label for="cid">ID del niño</label><input id="cid" required placeholder="ej. MDC-014" autocomplete="off" autocapitalize="characters"></div>
+          <div><label for="dob">Fecha de nacimiento</label><input id="dob" type="date" required></div>
+        </div>
+        <div class="row">
+          <div><label for="examiner">Examinador</label><input id="examiner" placeholder="Iniciales"></div>
+          <div><label for="setting">Lugar</label><select id="setting"><option>Sala tranquila</option><option>Aula</option><option>Casa</option><option>Consultorio</option></select></div>
+        </div>
+        <div class="row">
+          <div><label for="device">Dispositivo</label><select id="device"><option>Tablet</option><option>Computadora</option><option>Teléfono</option></select></div>
+          <div><label for="hand">Mano usada</label><select id="hand"><option>Derecha</option><option>Izquierda</option><option>No definida</option></select></div>
+        </div>
+        <div><label for="notes">Observaciones</label><textarea id="notes" rows="2" placeholder="Estado de ánimo, sueño, algo inusual hoy"></textarea></div>
+        <label class="check"><input type="checkbox" id="sound" checked> Sonidos</label>
+        <label class="check"><input type="checkbox" id="doBack"> Incluir orden inverso (recomendado desde los 5 años)</label>
+        <div class="btns"><button type="submit" class="btn">Iniciar sesión</button></div>
+        <div class="msg" id="setupMsg"></div>
+      </form>
+    </div>
+    <div class="panel">
+      <h2>Instrucciones para el examinador</h2>
+      <p style="margin-top:0">Hay 9 casitas siempre en el mismo lugar. Un gatito se asoma en una o varias casitas, una detrás de otra, y luego se esconde. El niño debe tocar las casitas <b>en el mismo orden</b> en que apareció el gatito.</p>
+      <h3>Cómo aplicarla</h3>
+      <ol class="steps">
+        <li>Tablet en horizontal, apoyada en la mesa, a la distancia del brazo del niño.</li>
+        <li>Diga: <i>«Este gatito juega a esconderse. Mira bien dónde aparece. Cuando se esconda, toca las casitas donde estuvo, en el mismo orden.»</i></li>
+        <li>Mientras el gatito aparece, el niño no puede tocar (las casitas no responden). Pídale que solo mire.</li>
+        <li>Cuando aparezca «¡Tu turno!», el niño toca. Si se queda quieto 8 segundos, el ensayo se cierra solo.</li>
+        <li>No señale ni nombre las casitas. No repita la secuencia. Puede animar igual tras aciertos y errores.</li>
+        <li>Orden inverso (opcional): <i>«Ahora al revés: empieza por la última casita donde estuvo el gatito.»</i></li>
+      </ol>
+      <h3>Protocolo</h3>
+      <dl class="spec">
+        <dt>Práctica</dt><dd>2 ensayos (1 y 2 casitas) con ayuda visual si falla</dd>
+        <dt>Longitud</dt><dd>empieza en 1, sube hasta 7</dd>
+        <dt>Ensayos</dt><dd>2 por longitud</dd>
+        <dt>Avanza</dt><dd>si acierta al menos 1 de los 2</dd>
+        <dt>Termina</dt><dd>si falla los 2 de una longitud</dd>
+        <dt>Presentación</dt><dd>gatito 1000 ms por casita, 500 ms entre casitas, 1 s de espera antes de responder</dd>
+        <dt>Duración</dt><dd>≈3–6 minutos</dd>
+      </dl>
+      <p class="note">Describe el desempeño; no constituye un diagnóstico.</p>
+    </div>
+  </section>
+
+  <section id="viewProg" hidden>
+    <div class="toolbar">
+      <div><label for="pickChild">Niño</label><select id="pickChild"></select></div>
+      <div><label for="metric">Eje de las gráficas</label><select id="metric"><option value="age">Edad al evaluar</option><option value="date">Fecha de evaluación</option></select></div>
+      <button class="btn alt" id="exportAll" type="button">Exportar CSV (todas)</button>
+    </div>
+    <div id="progBody"><div class="empty panel">Cargando sesiones guardadas…</div></div>
+  </section>
+</div>
+
+<div id="stage" hidden>
+  <button class="exit" id="exitBtn" type="button">Terminar sesión</button>
+  <div class="stars" id="stars"></div>
+  <div class="banner" id="banner">👀 Mira</div>
+  <div class="fb" id="fb"></div>
+  <div id="field"></div>
+  <div id="stageMsg" hidden></div>
+</div>
+
+<script src="config.js"></script>
+<script src="store.js" data-kind="casitas"></script>
+<script>
+(function(){
+"use strict";
+const $=id=>document.getElementById(id);
+const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const CFG={on:1000,gap:500,delay:1000,idle:8000,perLen:2,maxLen:7,fbMs:1200};
+// posiciones fijas e irregulares (como los bloques de Corsi), en % del campo
+const POS=[[12,24],[40,14],[76,20],[24,58],[55,44],[88,52],[10,86],[44,84],[74,82]];
+
+/* ---------- dibujo ---------- */
+const CAT='<g class="cat"><ellipse cx="50" cy="66" rx="17" ry="15" fill="var(--cat)"/><polygon points="36,56 38,40 47,52" fill="var(--cat)"/><polygon points="64,56 62,40 53,52" fill="var(--cat)"/><circle cx="44" cy="63" r="2.6" fill="#222"/><circle cx="56" cy="63" r="2.6" fill="#222"/><path d="M47 70 Q50 73 53 70" stroke="#222" stroke-width="1.8" fill="none" stroke-linecap="round"/><path d="M33 68 L24 66 M33 71 L24 72 M67 68 L76 66 M67 71 L76 72" stroke="#222" stroke-width="1.2"/></g>';
+const HOUSE='<svg viewBox="0 0 100 105"><rect class="halo" x="2" y="2" width="96" height="101" rx="16"/><polygon points="8,44 50,8 92,44" fill="var(--roof)"/><rect x="16" y="42" width="68" height="56" rx="4" fill="var(--wall)"/><rect x="34" y="50" width="32" height="48" rx="16" fill="var(--door)"/>'+CAT+'</svg>';
+$("logo").innerHTML='<svg viewBox="0 0 100 105"><polygon points="8,44 50,8 92,44" fill="var(--roof)"/><rect x="16" y="42" width="68" height="56" rx="4" fill="var(--wall)"/><rect x="34" y="50" width="32" height="48" rx="16" fill="var(--door)"/>'+CAT.replace('class="cat"','')+'</svg>';
+function buildField(){$("field").innerHTML=POS.map(([x,y],i)=>'<button type="button" class="house" data-i="'+i+'" style="left:'+x+'%;top:'+y+'%" aria-label="Casita '+(i+1)+'">'+HOUSE+'</button>').join("");
+  $("field").querySelectorAll(".house").forEach(b=>b.addEventListener("pointerdown",e=>{e.preventDefault();onTap(+b.dataset.i,b)}))}
+const H=i=>$("field").children[i];
+function mapMini(seq,resp){// mini mapa del ensayo para el informe
+  return '<svg class="mapmini" viewBox="0 0 145 100">'+POS.map(([x,y],i)=>{const si=seq.indexOf(i),ri=resp?resp.indexOf(i):-1;return '<rect x="'+(x*1.45-7)+'" y="'+(y-7)+'" width="14" height="14" rx="3" fill="'+(si>=0?"var(--cat)":"var(--line)")+'"/>'+(si>=0?'<text x="'+(x*1.45)+'" y="'+(y+4)+'" text-anchor="middle" font-size="10" fill="#222" font-family="sans-serif">'+(si+1)+'</text>':'')}).join("")+'</svg>'}
+
+/* ---------- secuencias ---------- */
+function mulberry(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+function makeSeq(r,len,avoid){for(let k=0;k<50;k++){const pool=[0,1,2,3,4,5,6,7,8],s=[];while(s.length<len){const j=Math.floor(r()*pool.length);s.push(pool.splice(j,1)[0])}
+  const key=s.join(",");if(avoid&&avoid.has(key))continue;avoid&&avoid.add(key);return s}return [0]}
+
+/* ---------- audio ---------- */
+let AC=null;function ac(){if(!AC){try{AC=new (window.AudioContext||window.webkitAudioContext)()}catch(e){}}if(AC&&AC.state==="suspended")AC.resume();return AC}
+function beep(kind){const c=ac();if(!c||!$("sound").checked)return;const t=c.currentTime;
+  const notes=kind==="ok"?[660,880,1320]:kind==="bad"?[330,247]:kind==="meow"?[780,620]:[900];
+  notes.forEach((f,i)=>{const o=c.createOscillator(),g=c.createGain();o.type=kind==="bad"?"triangle":"sine";o.frequency.value=f;o.connect(g);g.connect(c.destination);const s=t+i*(kind==="meow"?.12:.09);g.gain.setValueAtTime(.0001,s);g.gain.exponentialRampToValueAtTime(kind==="tap"?.12:.25,s+.02);g.gain.exponentialRampToValueAtTime(.0001,s+(kind==="tap"?.08:.22));o.start(s);o.stop(s+.3)})}
+
+/* ---------- ejecución ---------- */
+let run=null;
+const sleep=ms=>new Promise(res=>{const id=setTimeout(res,ms);run&&run.timers.push(id)});
+function showMsg(html){const m=$("stageMsg");m.innerHTML=html;m.hidden=false;return m}
+function waitBtn(html,label){return new Promise(res=>{const m=showMsg(html+'<button class="btn" id="goBtn" type="button" style="font-size:1.3rem;padding:18px 36px">'+label+'</button>');$("goBtn").onclick=()=>{m.hidden=true;res()}})}
+const EX='<p class="examiner">Examinador: lea la consigna en voz alta y pulse el botón cuando el niño esté mirando la pantalla.</p>';
+let collecting=null;
+function onTap(i,b){if(!collecting)return;b.classList.remove("tap");void b.offsetWidth;b.classList.add("tap");beep("tap");collecting.tap(i)}
+
+async function presentSeq(seq){
+  $("banner").textContent="👀 Mira";
+  await sleep(700);
+  for(const i of seq){if(!run.active)return;H(i).classList.add("show");beep("meow");await sleep(CFG.on);H(i).classList.remove("show");await sleep(CFG.gap)}
+  await sleep(CFG.delay-CFG.gap>0?CFG.delay-CFG.gap:0);
+}
+function collect(n){return new Promise(res=>{const taps=[],t0=performance.now();let idle;
+  const arm=()=>{clearTimeout(idle);idle=setTimeout(done,CFG.idle);run.timers.push(idle)};
+  const done=()=>{clearTimeout(idle);collecting=null;res({taps:taps.map(x=>x.i),times:taps.map(x=>x.t),timedOut:taps.length<n})};
+  $("banner").textContent="👆 ¡Tu turno!";
+  collecting={tap(i){taps.push({i,t:Math.round(performance.now()-t0)});if(taps.length>=n)setTimeout(done,150);else arm()}};arm()})}
+function scoreTrial(seq,taps,dir){const target=dir==="bwd"?seq.slice().reverse():seq;
+  const exact=taps.length===target.length&&taps.every((x,i)=>x===target[i])?1:0;
+  const items=target.filter(x=>taps.includes(x)).length;
+  const posOk=taps.filter((x,i)=>x===target[i]).length;
+  const repeats=taps.length-new Set(taps).size;
+  const intrusions=taps.filter(x=>!target.includes(x)).length;
+  const fwdWhenBwd=dir==="bwd"&&!exact&&taps.length===seq.length&&taps.every((x,i)=>x===seq[i])&&seq.length>1?1:0;
+  return {exact,items,posOk,repeats,intrusions,fwdWhenBwd,orderErr:!exact&&items===target.length&&!repeats?1:0}}
+async function feedback(seq,taps,exact,dir){
+  const target=dir==="bwd"?seq.slice().reverse():seq;
+  taps.forEach((x,i)=>H(x).classList.add(x===target[i]?"ok":"bad"));
+  const fb=$("fb");fb.textContent=exact?"😀 ¡Muy bien!":"¡Buen intento!";fb.style.color=exact?"var(--ok)":"var(--muted)";beep(exact?"ok":"bad");
+  await sleep(CFG.fbMs);fb.textContent="";[...$("field").children].forEach(h=>h.classList.remove("ok","bad"));
+}
+async function demoAnswer(seq,dir){// en la práctica: mostrar la respuesta correcta
+  const target=dir==="bwd"?seq.slice().reverse():seq;$("banner").textContent="Así:";
+  for(const i of target){H(i).classList.add("ok","show");await sleep(800);H(i).classList.remove("ok","show");await sleep(250)}}
+
+async function block(dir,r){
+  const res=[];let len=1,lastOk=0;const avoid=new Set();
+  // práctica
+  for(const pl of [1,2]){if(!run.active)return null;const seq=makeSeq(r,pl,avoid);let tries=0,ok=0;
+    while(tries<2&&!ok&&run.active){tries++;await presentSeq(seq);if(!run.active)return null;const a=await collect(pl);const sc=scoreTrial(seq,a.taps,dir);ok=sc.exact;await feedback(seq,a.taps,ok,dir);
+      run.trials.push(Object.assign({dir,pr:1,len:pl,seq,resp:a.taps,times:a.times,to:a.timedOut?1:0},sc));if(!ok&&tries<2)await demoAnswer(seq,dir)}}
+  if(!run.active)return null;
+  await waitBtn('<h2>¡Ahora de verdad!</h2><p>'+(dir==="bwd"?'Toca las casitas <b>al revés</b>: empieza por la última.':'Mira bien al gatito y toca las casitas en el mismo orden.')+'</p>'+EX,"Empezar");
+  for(len=1;len<=CFG.maxLen&&run.active;len++){let ok=0;
+    for(let k=0;k<CFG.perLen&&run.active;k++){const seq=makeSeq(r,len,avoid);await presentSeq(seq);if(!run.active)return null;const a=await collect(len);const sc=scoreTrial(seq,a.taps,dir);await feedback(seq,a.taps,sc.exact,dir);
+      run.trials.push(Object.assign({dir,pr:0,len,seq,resp:a.taps,times:a.times,to:a.timedOut?1:0},sc));ok+=sc.exact}
+    $("stars").textContent="⭐".repeat(Math.min(len,7));
+    if(ok===0)break;lastOk=len}
+  return lastOk;
+}
+async function startSession(meta){
+  const seed=(Math.random()*4294967295)>>>0,r=mulberry(seed);
+  run={active:true,timers:[],trials:[],seed,meta,startedAt:new Date().toISOString(),t0:performance.now()};
+  buildField();$("stars").textContent="";$("stage").hidden=false;
+  try{const st=$("stage");await (st.requestFullscreen?st.requestFullscreen():st.webkitRequestFullscreen&&st.webkitRequestFullscreen())}catch(e){}
+  try{await screen.orientation?.lock?.("landscape")}catch(e){}
+  try{run.lock=await navigator.wakeLock?.request("screen")}catch(e){}
+  ac();
+  await waitBtn('<h2>🐱 ¡El gatito se esconde!</h2><p>Mira bien dónde aparece el gatito. Cuando se esconda, toca las casitas donde estuvo, <b>en el mismo orden</b>.</p>'+EX,"Practicar");
+  const f=await block("fwd",r);if(f==null)return;
+  if(meta.back&&run.active){
+    await waitBtn('<h2>🔄 ¡Ahora al revés!</h2><p>Ahora toca las casitas <b>al revés</b>: empieza por la <b>última</b> casita donde estuvo el gatito.</p>'+EX,"Practicar");
+    $("stars").textContent="";const b=await block("bwd",r);if(b==null)return;
+  }
+  if(run.active)await finish(true);
+}
+async function finish(complete){
+  run.active=false;collecting=null;run.timers.forEach(clearTimeout);try{run.lock&&run.lock.release()}catch(e){}
+  const main=run.trials.filter(t=>!t.pr);
+  if(!main.length){exitStage();$("setupMsg").textContent="La sesión terminó antes de la prueba principal. No se guardó nada.";$("setupMsg").className="msg err";return}
+  const m=run.meta;
+  const doc={v:1,task:"casitas-del-gato",childId:m.cid,dob:m.dob,examiner:m.examiner,setting:m.setting,device:m.device,hand:m.hand,notes:m.notes,
+    date:run.startedAt,ageMonths:ageMonths(m.dob,run.startedAt),seed:run.seed,complete,backOffered:m.back,durationMs:Math.round(performance.now()-run.t0),
+    summary:summarize(run.trials),trials:run.trials};
+  showMsg('<h2>¡Terminamos! ⭐</h2><p>Guardando resultados…</p>');
+  let saved=false;try{const db=await dbP;if(db){await db.collection("sessions").add(doc);saved=true}}catch(e){console.log(e)}
+  if(!saved)localOnly.push(doc);
+  showMsg('<h2>¡Terminamos! ⭐</h2><p>'+(saved?"Resultados guardados en Progreso.":"No se pudo guardar en el registro compartido (se reintentará el envío automáticamente). Puede ver el informe en Progreso.")+'</p><p class="examiner">Amplitud directa: '+doc.summary.fwd.span+(doc.summary.bwd.n?' · inversa: '+doc.summary.bwd.span:'')+'</p><button class="btn" id="doneBtn" type="button">Ver informe</button>');
+  $("doneBtn").onclick=()=>{exitStage();selected={id:doc.childId,date:doc.date};showTab("prog")};
+}
+function exitStage(){$("stage").hidden=true;$("stageMsg").hidden=true;try{document.fullscreenElement&&document.exitFullscreen()}catch(e){}try{screen.orientation?.unlock?.()}catch(e){}run=null}
+$("exitBtn").addEventListener("click",async e=>{e.stopPropagation();if(!run)return exitStage();if(run.trials.some(t=>!t.pr))await finish(false);else{run.active=false;collecting=null;run.timers.forEach(clearTimeout);exitStage()}});
+$("stage").addEventListener("contextmenu",e=>e.preventDefault());
+$("stage").addEventListener("touchmove",e=>e.preventDefault(),{passive:false});
+
+/* ---------- puntuación ---------- */
+function dirStats(tr){
+  const n=tr.length;if(!n)return {n:0,span:0,total:0,itemPct:null,posPct:null,orderErr:0,repeats:0,intrusions:0,timeouts:0,product:0,firstTapMs:null,byLen:[]};
+  const byLen=[];for(let L=1;L<=CFG.maxLen;L++){const s=tr.filter(t=>t.len===L);if(s.length)byLen.push({len:L,n:s.length,ok:s.filter(t=>t.exact).length})}
+  const span=Math.max(0,...byLen.filter(b=>b.ok>0).map(b=>b.len));
+  const total=tr.filter(t=>t.exact).length,items=tr.reduce((a,t)=>a+t.items,0),need=tr.reduce((a,t)=>a+t.len,0),pos=tr.reduce((a,t)=>a+t.posOk,0);
+  const ft=tr.filter(t=>t.times&&t.times.length).map(t=>t.times[0]);
+  return {n,span,total,product:span*total,itemPct:need?items/need:null,posPct:need?pos/need:null,orderErr:tr.reduce((a,t)=>a+t.orderErr,0),repeats:tr.reduce((a,t)=>a+t.repeats,0),
+    intrusions:tr.reduce((a,t)=>a+t.intrusions,0),timeouts:tr.reduce((a,t)=>a+t.to,0),fwdWhenBwd:tr.reduce((a,t)=>a+(t.fwdWhenBwd||0),0),firstTapMs:ft.length?ft.reduce((a,b)=>a+b,0)/ft.length:null,byLen}}
+function summarize(tr){const pr=tr.filter(t=>t.pr);return {practiceOk:pr.filter(t=>t.exact).length,practiceN:pr.length,fwd:dirStats(tr.filter(t=>!t.pr&&t.dir==="fwd")),bwd:dirStats(tr.filter(t=>!t.pr&&t.dir==="bwd"))}}
+function ageMonths(dob,at){if(!dob)return null;const b=new Date(dob+"T00:00:00"),d=new Date(at);let m=(d.getFullYear()-b.getFullYear())*12+(d.getMonth()-b.getMonth());if(d.getDate()<b.getDate())m--;return m}
+const fmtAge=m=>m==null?"—":Math.floor(m/12)+" a "+(m%12)+" m";
+const fmtAgeLong=m=>m==null?"edad no registrada":Math.floor(m/12)+" años y "+(m%12)+" meses";
+const pct=v=>v==null?"—":Math.round(v*100)+" %";
+const fmtSec=ms=>ms==null?"—":(Math.round(ms/100)/10)+" s";
+const fdate=d=>new Date(d).toLocaleDateString("es",{day:"numeric",month:"long",year:"numeric"});
+
+$("setup").addEventListener("submit",e=>{e.preventDefault();
+  const meta={cid:$("cid").value.trim(),dob:$("dob").value,examiner:$("examiner").value.trim(),setting:$("setting").value,device:$("device").value,hand:$("hand").value,notes:$("notes").value.trim(),back:$("doBack").checked};
+  if(!meta.cid||!meta.dob){$("setupMsg").textContent="Escriba el ID del niño y su fecha de nacimiento.";$("setupMsg").className="msg err";return}
+  const age=ageMonths(meta.dob,new Date().toISOString());
+  $("setupMsg").className="msg";$("setupMsg").textContent=age!=null&&(age<24||age>=84)?"Aviso: el niño tiene "+fmtAgeLong(age)+", fuera del rango de 2 a 6 años. La sesión se aplicará igual.":"";
+  startSession(meta);
+});
+$("dob").addEventListener("change",()=>{const a=ageMonths($("dob").value,new Date().toISOString());if(a!=null)$("doBack").checked=a>=60});
+function showTab(w){$("tabRun").setAttribute("aria-selected",w==="run");$("tabProg").setAttribute("aria-selected",w==="prog");$("viewRun").hidden=w!=="run";$("viewProg").hidden=w!=="prog";if(w==="prog")render();try{history.replaceState(null,"",w==="prog"?"#progreso":"#aplicar")}catch(e){}}
+$("tabRun").onclick=()=>showTab("run");$("tabProg").onclick=()=>showTab("prog");
+
+/* ---------- datos ---------- */
+let sessions=[],localOnly=[],loaded=false,loadErr=null,selected=null;
+const dbP=(window.claude&&window.claude.use?window.claude.use("db"):Promise.resolve(null)).catch(()=>null);
+dbP.then(db=>{
+  if(!db){loaded=true;loadErr="";render();return}
+  const to=setTimeout(()=>{if(!loaded){loadErr="Las sesiones guardadas están tardando en cargar.";render()}},10000);
+  db.collection("sessions").orderBy("date","asc").onSnapshot(snap=>{clearTimeout(to);loaded=true;loadErr=null;sessions=snap.docs.map(d=>d.data());render()},()=>{clearTimeout(to);loaded=true;loadErr="No se pudieron cargar las sesiones guardadas.";render()});
+});
+const all=()=>sessions.concat(localOnly);
+
+/* ---------- informe ---------- */
+function reportText(s,prev){
+  const S=s.summary,F=S.fwd,B=S.bwd,o=[];
+  o.push('<div class="meta">'+esc(s.childId)+' · '+esc(fdate(s.date))+' · '+esc(fmtAgeLong(s.ageMonths))+' · '+esc(s.device||"")+' · '+esc(s.setting||"")+(s.examiner?' · examinador '+esc(s.examiner):'')+'</div>');
+  o.push('<h3>Resumen general</h3><p>'+esc(s.childId)+' recordó en orden secuencias de hasta <b>'+F.span+' '+(F.span===1?'casita':'casitas')+'</b> (amplitud directa)'+(B.n?' y de hasta <b>'+B.span+'</b> en orden inverso':'')+'. Acertó '+F.total+' de '+F.n+' ensayos en orden directo'+(B.n?' y '+B.total+' de '+B.n+' en orden inverso':'')+'.'+(s.complete?'':' La sesión se terminó antes de tiempo.')+' En la práctica acertó '+S.practiceOk+' de '+S.practiceN+' ensayos'+(S.practiceOk===0?'; es posible que no comprendiera la tarea, interprete con cautela':'')+'.</p>');
+  o.push('<h3>Memoria de ubicaciones</h3><p>Sin importar el orden, recordó el '+pct(F.itemPct)+' de las casitas donde apareció el gatito, y colocó en la posición correcta de la secuencia el '+pct(F.posPct)+'. '+(F.itemPct!=null&&F.posPct!=null&&F.itemPct-F.posPct>.15?'Recuerda bastante mejor <b>dónde</b> apareció el gatito que <b>en qué orden</b>; el orden es lo que más le cuesta.':'Recuerda de forma parecida los lugares y su orden.')+'</p>');
+  o.push('<h3>Tipos de error</h3><p>'+(F.orderErr?'En '+F.orderErr+' '+(F.orderErr===1?'ensayo':'ensayos')+' tocó las casitas correctas pero en otro orden. ':'')+(F.intrusions?'Tocó '+F.intrusions+' '+(F.intrusions===1?'vez':'veces')+' una casita donde el gatito no había estado. ':'')+(F.repeats?'Repitió la misma casita '+F.repeats+' '+(F.repeats===1?'vez':'veces')+' dentro de un ensayo, señal de dificultad para seguir la secuencia. ':'')+(F.timeouts?'En '+F.timeouts+' '+(F.timeouts===1?'ensayo':'ensayos')+' no terminó de responder. ':'')+(!F.orderErr&&!F.intrusions&&!F.repeats&&!F.timeouts?'No hubo errores destacables más allá de alcanzar su límite de longitud. ':'')+'Tardó en promedio '+fmtSec(F.firstTapMs)+' en hacer el primer toque.</p>');
+  if(B.n)o.push('<h3>Orden inverso (manipulación)</h3><p>Con la consigna de tocar al revés alcanzó una amplitud de '+B.span+' y acertó '+B.total+' de '+B.n+' ensayos. '+(B.fwdWhenBwd?'En '+B.fwdWhenBwd+' '+(B.fwdWhenBwd===1?'ensayo':'ensayos')+' respondió en orden directo en lugar de inverso: mantuvo la información pero le costó transformarla. ':'')+(F.span-B.span>=2?'La diferencia con la amplitud directa ('+(F.span-B.span)+') indica que manipular la secuencia le exige mucho más que solo recordarla.':'Su desempeño inverso es cercano al directo.')+'</p>');
+  o.push('<h3>Desempeño por longitud</h3><p>'+F.byLen.map(b=>b.len+' '+(b.len===1?'casita':'casitas')+': '+b.ok+' de '+b.n).join(' · ')+'.</p>');
+  if(prev){const P=prev.summary;o.push('<h3>Comparación con la sesión anterior</h3><p>Respecto al '+esc(fdate(prev.date))+' ('+esc(fmtAgeLong(prev.ageMonths))+'): amplitud directa '+P.fwd.span+' → '+F.span+', ensayos correctos '+P.fwd.total+' → '+F.total+', lugares recordados '+pct(P.fwd.itemPct)+' → '+pct(F.itemPct)+(B.n&&P.bwd.n?', amplitud inversa '+P.bwd.span+' → '+B.span:'')+'.</p>')}
+  if(s.notes)o.push('<h3>Observaciones del examinador</h3><p>'+esc(s.notes)+'</p>');
+  o.push('<p class="note">Adaptación infantil de la tarea de bloques de Corsi. Referencia orientativa de la literatura: la amplitud directa suele ir de 1–2 a los 2–3 años hasta 3–4 a los 5–6 años; el orden inverso suele ser posible desde los 5 años. Sin normas propias todavía. Describe el desempeño; no constituye un diagnóstico.</p>');
+  return o.join("");
+}
+
+/* ---------- vista progreso ---------- */
+function render(){
+  if($("viewProg").hidden&&loaded)return;
+  const body=$("progBody"),list=all(),sel=$("pickChild");
+  const ids=[...new Set(list.map(s=>s.childId))].sort(),prevSel=sel.value;
+  sel.innerHTML=ids.map(i=>'<option>'+esc(i)+'</option>').join("");
+  if(selected&&ids.includes(selected.id))sel.value=selected.id;else if(ids.includes(prevSel))sel.value=prevSel;
+  if(!loaded){body.innerHTML='<div class="empty panel">Cargando sesiones guardadas…</div>';return}
+  if(!ids.length){body.innerHTML='<div class="empty panel"><b>Aún no hay sesiones.</b><br>'+(loadErr?esc(loadErr)+'<br>':'')+'Aplique una sesión desde «Aplicar prueba». Aquí verá el informe escrito de cada sesión y cómo crece la memoria de cada niño de los 2 a los 6 años.</div>';return}
+  const ss=list.filter(s=>s.childId===sel.value).sort((a,b)=>a.date<b.date?-1:1);
+  let idx=selected?ss.findIndex(s=>s.date===selected.date):-1;if(idx<0)idx=ss.length-1;
+  const cur=ss[idx],first=ss[0],last=ss[ss.length-1];
+  const g=(s,p)=>p.split(".").reduce((o,k)=>o==null?null:o[k],s.summary);
+  const delta=(k,isPct)=>{if(ss.length<2)return"";const a=g(first,k),b=g(last,k);if(a==null||b==null)return"";const d=b-a;return '<em class="'+(d>0?"up":d<0?"down":"")+'">'+(d>0?"+":"")+(isPct?Math.round(d*100)+" pts":d)+' desde la 1.ª</em>'};
+  const main=cur.trials.filter(t=>!t.pr);
+  body.innerHTML=(loadErr?'<p class="msg err">'+esc(loadErr)+'</p>':'')+
+    '<div class="panel" style="margin-bottom:16px"><h2>Informe de la sesión</h2><div class="report" id="rep">'+reportText(cur,idx>0?ss[idx-1]:null)+'</div><div class="btns"><button class="btn alt" type="button" id="copyRep">Copiar informe</button><button class="btn alt" type="button" id="csvCur">Descargar CSV de esta sesión</button></div><div class="msg" id="repMsg"></div></div>'+
+    '<div class="kpis">'+kpi(cur.summary.fwd.span,"Amplitud directa",delta("fwd.span"))+kpi(cur.summary.fwd.total+" / "+cur.summary.fwd.n,"Ensayos correctos (directo)","")+kpi(pct(cur.summary.fwd.itemPct),"Lugares recordados",delta("fwd.itemPct",true))+kpi(cur.summary.bwd.n?cur.summary.bwd.span:"—","Amplitud inversa",cur.summary.bwd.n?delta("bwd.span"):"")+'</div>'+
+    '<div class="charts"><div class="panel chart"><h2>Amplitud a lo largo de los años</h2>'+lineChart(ss,[["fwd.span","Directa","var(--fwd)"],["bwd.span","Inversa","var(--bwd)"]],CFG.maxLen,false)+'</div>'+
+    '<div class="panel chart"><h2>Lugares y orden recordados</h2>'+lineChart(ss,[["fwd.itemPct","Lugares (sin orden)","var(--cat)"],["fwd.posPct","Posición en la secuencia","var(--fwd)"]],1,true)+'</div></div>'+
+    '<div class="panel" style="margin-bottom:16px"><h2>Esta sesión, ensayo por ensayo</h2><div class="tablewrap"><table><thead><tr><th>Orden</th><th>Longitud</th><th>Secuencia</th><th>Respuesta</th><th>Resultado</th><th>Lugares</th></tr></thead><tbody>'+
+    main.map(t=>'<tr><td>'+(t.dir==="bwd"?"Inverso":"Directo")+'</td><td>'+t.len+'</td><td>'+mapMini(t.seq)+'</td><td>'+esc(t.resp.map(x=>x+1).join(" → ")||"—")+'</td><td class="'+(t.exact?"ok":"no")+'">'+(t.exact?"Correcto":t.orderErr?"Orden":t.to?"Incompleto":"Error")+'</td><td>'+t.items+'/'+t.len+'</td></tr>').join("")+
+    '</tbody></table></div><p class="note">En el mini mapa, los números indican el orden en que apareció el gatito. La respuesta usa los mismos números de casita (1–9, de izquierda a derecha y de arriba abajo en el mapa).</p></div>'+
+    '<div class="panel"><h2>Sesiones de '+esc(sel.value)+'</h2><div class="tablewrap"><table><thead><tr><th>Fecha</th><th>Edad</th><th>Amplitud directa</th><th>Correctos</th><th>Lugares</th><th>Inversa</th><th>Estado</th><th></th></tr></thead><tbody>'+
+    ss.map((s,i)=>({s,i})).reverse().map(({s,i})=>'<tr'+(i===idx?' class="sel"':'')+'><td>'+esc(new Date(s.date).toLocaleDateString("es"))+'</td><td>'+fmtAge(s.ageMonths)+'</td><td>'+s.summary.fwd.span+'</td><td>'+s.summary.fwd.total+'/'+s.summary.fwd.n+'</td><td>'+pct(s.summary.fwd.itemPct)+'</td><td>'+(s.summary.bwd.n?s.summary.bwd.span:"—")+'</td><td><span class="chip'+(s.complete?'':' warn')+'">'+(s.complete?'completa':'terminada antes')+'</span></td><td><button type="button" data-open="'+esc(s.date)+'">Ver informe</button></td></tr>').join("")+
+    '</tbody></table></div><p class="note">Para comparar bien, repita la prueba cada 6 meses en el mismo lugar y dispositivo.</p></div>';
+  body.querySelectorAll("[data-open]").forEach(b=>b.onclick=()=>{selected={id:sel.value,date:b.dataset.open};render();window.scrollTo({top:0,behavior:"smooth"})});
+  $("csvCur").onclick=()=>saveCsv([cur],"casitas_"+cur.childId+"_"+cur.date.slice(0,10)+".csv");
+  $("copyRep").onclick=()=>{const el=$("rep");navigator.clipboard.writeText(el.innerText).then(()=>{$("repMsg").textContent="Informe copiado."},()=>{const r=document.createRange();r.selectNodeContents(el);const s=getSelection();s.removeAllRanges();s.addRange(r);$("repMsg").textContent="Texto seleccionado; cópielo con el menú del dispositivo."})};
+}
+function kpi(v,l,d){return '<div class="kpi"><b>'+esc(v)+'</b><span>'+l+'</span><br>'+d+'</div>'}
+function lineChart(ss,series,y1,isPct){
+  const W=460,Hc=220,L=40,R=12,T=12,B=34,byAge=$("metric").value==="age";
+  const v=(s,k)=>{const x=k.split(".").reduce((o,q)=>o==null?null:o[q],s.summary);if(k.startsWith("bwd")&&!s.summary.bwd.n)return null;return x};
+  const xs=ss.map((s,i)=>byAge&&s.ageMonths!=null?s.ageMonths:(byAge?i:new Date(s.date).getTime()));
+  let x0=Math.min(...xs),x1=Math.max(...xs);if(x0===x1){x0-=1;x1+=1}
+  const X=x=>L+(x-x0)/(x1-x0)*(W-L-R),Y=y=>T+(1-y/y1)*(Hc-T-B);
+  let g="";const steps=isPct?4:y1;for(let i=0;i<=steps;i++){const yv=y1*i/steps;g+='<line x1="'+L+'" x2="'+(W-R)+'" y1="'+Y(yv)+'" y2="'+Y(yv)+'" stroke="var(--line)"/><text x="'+(L-6)+'" y="'+(Y(yv)+4)+'" text-anchor="end">'+(isPct?Math.round(yv*100)+"%":yv)+'</text>'}
+  const ticks=ss.length<=6?ss.map((s,i)=>i):[0,Math.floor((ss.length-1)/2),ss.length-1];
+  ticks.forEach(i=>{const s=ss[i];g+='<text x="'+X(xs[i])+'" y="'+(Hc-12)+'" text-anchor="middle">'+esc(byAge?fmtAge(s.ageMonths):new Date(s.date).toLocaleDateString("es",{month:"short",year:"2-digit"}))+'</text>'});
+  series.forEach(([k,,c])=>{const p=ss.map((s,i)=>[X(xs[i]),v(s,k)]).filter(q=>q[1]!=null).map(q=>[q[0],Y(q[1])]);if(p.length>1)g+='<polyline fill="none" stroke="'+c+'" stroke-width="2.5" points="'+p.map(q=>q.join(",")).join(" ")+'"/>';p.forEach((q,i)=>g+='<circle cx="'+q[0]+'" cy="'+q[1]+'" r="'+(i===p.length-1?5:3.5)+'" fill="'+c+'" stroke="var(--surface)" stroke-width="1.5"/>')});
+  return '<svg viewBox="0 0 '+W+' '+Hc+'" role="img">'+g+'</svg><div class="legend">'+series.map(([,l,c])=>'<span><i style="background:'+c+'"></i>'+l+'</span>').join("")+'</div>';
+}
+$("pickChild").onchange=()=>{selected=null;render()};$("metric").onchange=render;
+
+/* ---------- CSV ---------- */
+const COLS=["participant_id","date_of_birth","session_date","age_months","device","seed","direction","practice","length","sequence","response","exact","locations_recalled","positions_correct","order_error","repeats","intrusions","forward_when_backward","timed_out","first_tap_ms","tap_times_ms"];
+const q=v=>{v=v==null?"":String(v);return /[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};
+function rows(s){return s.trials.map(t=>[s.childId,s.dob,s.date,s.ageMonths,s.device,s.seed,t.dir==="bwd"?"backward":"forward",t.pr?"TRUE":"FALSE",t.len,t.seq.map(x=>x+1).join("-"),t.resp.map(x=>x+1).join("-"),t.exact,t.items,t.posOk,t.orderErr,t.repeats,t.intrusions,t.fwdWhenBwd||0,t.to,t.times&&t.times[0]!=null?t.times[0]:"",(t.times||[]).join("-")])}
+async function saveCsv(list,name){const text=[COLS].concat(...list.map(rows)).map(r=>r.map(q).join(",")).join("\n");
+  try{const d=await window.claude.use("downloads");if(!d)throw 0;await d.save({filename:name,data:new Blob([text],{type:"text/csv"})})}
+  catch(e){const ta=document.createElement("textarea");ta.rows=6;ta.value=text;ta.readOnly=true;$("progBody").prepend(ta);ta.select()}}
+$("exportAll").onclick=()=>{const l=all();if(l.length)saveCsv(l,"casitas_todas_las_sesiones.csv")};
+
+showTab(location.hash==="#progreso"?"prog":"run");
+render();
+})();
+</script>
+</body></html>

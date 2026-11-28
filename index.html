@@ -1,0 +1,303 @@
+<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Evaluación Preescolar FE</title><style>:root{color-scheme:light;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}body{margin:0;font:14px system-ui,sans-serif}img{max-width:100%}[hidden]{display:none!important}</style></head><body>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito+Sans:opsz,wght@6..12,400;6..12,600;6..12,700&family=JetBrains+Mono:wght@400;600&display=swap">
+<style>
+/* Layout: portada con acceso a las 5 pruebas, cuestionarios para padres y maestros, y resultados por niño. Pensado primero para teléfono. */
+:root{
+  --bg:#f4f4f1; --surface:#ffffff; --fg:#1f2421; --muted:#626a65; --line:#dde1dc;
+  --accent:#2f6f5e; --t1:#1f9d55; --t2:#7b4fd6; --t3:#c2562e; --t4:#e39a00; --t5:#2a6fdb;
+  --low:#1f9d55; --mid:#e39a00; --high:#d6312b; --home:#2a6fdb; --school:#c2562e;
+  --f-display:"Fredoka",system-ui,sans-serif; --f-body:"Nunito Sans",system-ui,sans-serif; --f-mono:"JetBrains Mono",ui-monospace,monospace;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#121513; --surface:#1b1f1c; --fg:#e8ece9; --muted:#9ba59f; --line:#2e3531;
+  --accent:#5fb39b; --t1:#3cc274; --t2:#a283ee; --t3:#e57a4f; --t4:#f5b630; --t5:#6c9ff0;
+  --low:#3cc274; --mid:#f5b630; --high:#ef5149; --home:#6c9ff0; --school:#e57a4f; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#121513; --surface:#1b1f1c; --fg:#e8ece9; --muted:#9ba59f; --line:#2e3531;
+  --accent:#5fb39b; --t1:#3cc274; --t2:#a283ee; --t3:#e57a4f; --t4:#f5b630; --t5:#6c9ff0;
+  --low:#3cc274; --mid:#f5b630; --high:#ef5149; --home:#6c9ff0; --school:#e57a4f; color-scheme:dark}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{background:var(--bg);color:var(--fg);font-family:var(--f-body);font-size:16px;line-height:1.5}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--surface)}
+.top{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--surface);border-bottom:1px solid var(--line)}
+.top .in{max-width:960px;margin:0 auto;padding-block:10px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;justify-content:space-between}
+.brand{display:flex;align-items:center;gap:10px}
+.brand b{font:700 1.15rem var(--f-display)}
+.brand small{display:block;color:var(--muted);font-size:.78rem;line-height:1.2}
+nav{display:flex;gap:4px;overflow-x:auto;max-width:100%}
+nav a{font-weight:700;font-size:.9rem;color:var(--muted);text-decoration:none;padding:10px 14px;border-radius:999px;white-space:nowrap;min-height:44px;display:flex;align-items:center}
+nav a[aria-current="page"]{background:var(--fg);color:var(--bg)}
+.wrap{max-width:960px;margin:0 auto;padding-block:20px 56px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+h1{font:700 clamp(1.6rem,5vw,2.3rem) var(--f-display);margin:4px 0 6px;text-wrap:balance}
+h2{font:600 1.25rem var(--f-display);margin:0 0 10px}
+h3{font-size:.78rem;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin:22px 0 8px}
+.lead{color:var(--muted);max-width:60ch;margin:0 0 20px}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:18px;min-width:0}
+.tests{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px}
+.test{display:grid;grid-template-columns:52px minmax(0,1fr);gap:4px 14px;align-items:start;text-decoration:none;color:var(--fg);background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:16px;border-left:6px solid var(--c)}
+.test:active{transform:scale(.99)}
+.test svg{grid-row:span 3;width:52px;height:52px}
+.test b{font:600 1.1rem var(--f-display)}
+.test span{font-size:.86rem;color:var(--muted)}
+.test em{font-style:normal;font-size:.75rem;font-weight:700;color:var(--c);text-transform:uppercase;letter-spacing:.06em}
+.qcards{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px}
+.btn{font:700 1rem var(--f-body);border:0;border-radius:10px;padding:12px 20px;min-height:48px;cursor:pointer;background:var(--accent);color:#fff;text-decoration:none;display:inline-flex;align-items:center;justify-content:center}
+.btn.alt{background:var(--surface);color:var(--fg);border:1px solid var(--line)}
+.btns{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px}
+label{display:block;font-weight:700;font-size:.88rem;margin-bottom:4px}
+input,select,textarea{width:100%;font:inherit;font-size:16px;color:var(--fg);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:10px 12px;min-height:46px}
+.row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+@media (max-width:520px){.row{grid-template-columns:minmax(0,1fr)}}
+.fields{display:flex;flex-direction:column;gap:12px}
+.note{color:var(--muted);font-size:.85rem}
+.msg{font-size:.92rem;min-height:1.3em;margin-top:8px}.msg.err{color:var(--high)}.msg.ok{color:var(--low)}
+.scale{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;font-size:.78rem;color:var(--muted);margin:10px 0 4px;text-align:center}
+.dom{margin-top:20px}
+.dom h3{color:var(--accent);margin-top:0}
+.q{padding:14px 0;border-bottom:1px solid var(--line)}
+.q p{margin:0 0 10px}
+.q p b{font-family:var(--f-mono);color:var(--muted);margin-right:6px}
+.opts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.opts label{margin:0;font-weight:600;font-size:.82rem;border:1px solid var(--line);border-radius:10px;padding:8px 4px;text-align:center;cursor:pointer;min-height:54px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;background:var(--bg)}
+.opts label b{font:700 1.15rem var(--f-mono)}
+.opts input{position:absolute;opacity:0;pointer-events:none}
+.opts input:checked+label{background:var(--fg);color:var(--bg);border-color:var(--fg)}
+.opts input:focus-visible+label{outline:3px solid var(--accent);outline-offset:2px}
+.q.miss p{color:var(--high)}
+.progress{position:sticky;bottom:0;background:var(--surface);border-top:1px solid var(--line);margin:16px -18px -18px;padding:12px 18px calc(12px + env(safe-area-inset-bottom,0px));display:flex;gap:12px;align-items:center;justify-content:space-between;border-radius:0 0 14px 14px}
+.bar{flex:1;height:8px;background:var(--line);border-radius:4px;overflow:hidden}.bar i{display:block;height:100%;background:var(--accent)}
+.toolbar{display:flex;flex-wrap:wrap;gap:12px;align-items:end;margin-bottom:16px}.toolbar > div{min-width:200px;flex:1}
+.domrow{display:grid;grid-template-columns:minmax(0,9rem) minmax(0,1fr) 3.2rem;gap:10px;align-items:center;padding:6px 0}
+.domrow span{font-size:.88rem}
+.track{position:relative;height:22px;background:linear-gradient(90deg,color-mix(in srgb,var(--low) 18%,transparent) 0 33.3%,color-mix(in srgb,var(--mid) 18%,transparent) 33.3% 66.6%,color-mix(in srgb,var(--high) 18%,transparent) 66.6%);border-radius:6px}
+.track i{position:absolute;top:3px;height:16px;width:16px;margin-left:-8px;border-radius:50%;border:2px solid var(--surface)}
+.domrow b{font:600 .9rem var(--f-mono);text-align:right;font-variant-numeric:tabular-nums}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:.8rem;color:var(--muted);margin-top:6px}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:5px;vertical-align:-1px}
+.chip{display:inline-block;padding:2px 10px;border-radius:999px;font-size:.78rem;font-weight:700}
+.chip.low{background:color-mix(in srgb,var(--low) 16%,transparent);color:var(--low)}
+.chip.mid{background:color-mix(in srgb,var(--mid) 18%,transparent);color:var(--mid)}
+.chip.high{background:color-mix(in srgb,var(--high) 16%,transparent);color:var(--high)}
+.tablewrap{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:.86rem;font-variant-numeric:tabular-nums}
+th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);white-space:nowrap}
+th{font-size:.72rem;text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}
+td button{font:600 .8rem var(--f-body);background:none;border:1px solid var(--line);color:var(--fg);border-radius:6px;padding:6px 10px;cursor:pointer;min-height:36px}
+.report p{margin:0 0 12px;max-width:68ch}
+.empty{padding:28px;text-align:center;color:var(--muted)}
+.stack{display:flex;flex-direction:column;gap:16px}
+</style>
+
+<div class="top"><div class="in">
+  <div class="brand"><svg width="34" height="34" viewBox="0 0 40 40" aria-hidden="true"><circle cx="12" cy="12" r="8" fill="var(--t1)"/><circle cx="28" cy="12" r="8" fill="var(--t2)"/><circle cx="12" cy="28" r="8" fill="var(--t4)"/><circle cx="28" cy="28" r="8" fill="var(--t5)"/></svg><div><b>Evaluación Preescolar FE</b><small>Funciones ejecutivas · 2 a 6 años</small></div></div>
+  <nav aria-label="Secciones"><a href="#inicio" data-v="inicio">Inicio</a><a href="#padres" data-v="padres">Padres</a><a href="#maestros" data-v="maestros">Maestros</a><a href="#resultados" data-v="resultados">Resultados</a></nav>
+</div></div>
+
+<main class="wrap">
+  <section id="v-inicio">
+    <h1>Batería de funciones ejecutivas</h1>
+    <p class="lead">Cinco pruebas en tablet para el niño y dos cuestionarios para los adultos que lo conocen. Use el mismo ID del niño en todas para seguir su evolución de los 2 a los 6 años.</p>
+    <h3>Pruebas para el niño (iPad o tablet)</h3>
+    <div class="tests">
+      <a class="test" style="--c:var(--t1)" href="atencion.html"><svg viewBox="0 0 52 52"><circle cx="17" cy="26" r="12" fill="var(--t1)"/><circle cx="37" cy="26" r="12" fill="var(--high)"/></svg><em>Atención e inhibición</em><b>Stop &amp; Go Attention</b><span>Toca los círculos de colores y frena con el rojo, con distractores visuales y de sonido. 5 minutos.</span></a>
+      <a class="test" style="--c:var(--t2)" href="sol-y-luna.html"><svg viewBox="0 0 52 52"><circle cx="18" cy="22" r="10" fill="var(--t4)"/><path d="M38 14 A13 13 0 1 0 46 36 A10 10 0 1 1 38 14Z" fill="var(--t2)"/></svg><em>Control inhibitorio · Stroop</em><b>Sol y Luna</b><span>Igual, al revés y mezcla: toca el mismo dibujo o el contrario según el color del marco. 5 minutos.</span></a>
+      <a class="test" style="--c:var(--t3)" href="clasifica-cartas.html"><svg viewBox="0 0 52 52"><rect x="6" y="10" width="18" height="26" rx="3" fill="none" stroke="var(--t3)" stroke-width="3"/><rect x="28" y="16" width="18" height="26" rx="3" fill="var(--t3)"/></svg><em>Flexibilidad cognitiva</em><b>Clasifica Cartas</b><span>Ordena por color y luego por forma; nivel extra con regla oculta. 2–4 minutos.</span></a>
+      <a class="test" style="--c:var(--t4)" href="dibuja-tu-casa.html"><svg viewBox="0 0 52 52"><path d="M8 26 L26 10 L44 26" fill="none" stroke="var(--t4)" stroke-width="4" stroke-linejoin="round"/><rect x="13" y="25" width="26" height="18" fill="none" stroke="var(--fg)" stroke-width="3"/></svg><em>Planificación y organización</em><b>Dibuja tu Casa</b><span>Dibujo de la casa y su familia con registro del proceso y rúbrica de 54 puntos. Hasta 10 minutos.</span></a>
+      <a class="test" style="--c:var(--t5)" href="casitas-del-gato.html"><svg viewBox="0 0 52 52"><g fill="var(--t5)"><rect x="6" y="8" width="10" height="10" rx="2"/><rect x="30" y="6" width="10" height="10" rx="2" opacity=".35"/><rect x="18" y="24" width="10" height="10" rx="2"/><rect x="38" y="30" width="10" height="10" rx="2" opacity=".35"/><rect x="8" y="38" width="10" height="10" rx="2" opacity=".35"/></g></svg><em>Memoria de trabajo visoespacial</em><b>Las Casitas del Gato</b><span>Recuerda en qué casitas se escondió el gatito y en qué orden. 3–6 minutos.</span></a>
+    </div>
+    <h3>Cuestionarios para adultos (teléfono)</h3>
+    <div class="qcards">
+      <div class="panel"><h2>Padres o representantes</h2><p class="note" style="margin-top:0">20 preguntas sobre las últimas 4 semanas en casa. 5–8 minutos.</p><a class="btn" href="#padres">Responder cuestionario</a></div>
+      <div class="panel"><h2>Maestros</h2><p class="note" style="margin-top:0">20 preguntas sobre las últimas 4 semanas en el aula. 5–8 minutos.</p><a class="btn" href="#maestros">Responder cuestionario</a></div>
+    </div>
+    <h3>Orden sugerido de aplicación</h3>
+    <div class="panel"><ol style="margin:0;padding-left:20px;display:flex;flex-direction:column;gap:4px">
+      <li>Cuestionarios de padres y maestros (pueden hacerse antes, en otro día).</li>
+      <li>Dibuja tu Casa: es la tarea más tranquila para empezar.</li>
+      <li>Las Casitas del Gato.</li>
+      <li>Clasifica Cartas.</li>
+      <li>Sol y Luna.</li>
+      <li>Stop &amp; Go Attention, la más larga, al final. Con niños de 2–3 años, repártalas en dos días.</li>
+    </ol>
+    <p class="note">Cada resultado se guarda en este dispositivo y se envía a la hoja de Google del responsable de la evaluación. Si no hay internet, se envía solo cuando vuelva la conexión. Estas herramientas describen el desempeño; no constituyen un diagnóstico.</p></div>
+    <h3>Configuración del examinador</h3>
+    <div class="panel"><p class="note" style="margin-top:0">Para ver en este dispositivo los resultados enviados desde otros teléfonos o tablets, escriba la clave de acceso una vez. Padres y maestros no la necesitan para responder.</p>
+      <div class="row"><div><label for="accKey">Clave de acceso</label><input id="accKey" type="password" autocomplete="off"></div><div style="display:flex;align-items:end"><button type="button" class="btn alt" id="saveKey">Guardar clave</button></div></div>
+      <div class="msg" id="keyMsg"></div></div>
+  </section>
+
+  <section id="v-padres" hidden></section>
+  <section id="v-maestros" hidden></section>
+
+  <section id="v-resultados" hidden>
+    <h1>Resultados de los cuestionarios</h1>
+    <p class="lead">Promedio por área de 0 a 3, comparando casa y escuela. Los resultados de las pruebas están en la pestaña Progreso de cada prueba.</p>
+    <div class="toolbar"><div><label for="pickChild">Niño</label><select id="pickChild"></select></div></div>
+    <div id="resBody"><div class="empty panel">Cargando respuestas guardadas…</div></div>
+  </section>
+</main>
+
+<script src="config.js"></script>
+<script src="store.js" data-kind="cuestionarios"></script>
+<script>
+(function(){
+"use strict";
+const $=id=>document.getElementById(id);
+const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const SCALE=["Nunca o casi nunca","A veces","A menudo","Muy a menudo"];
+const DOMS=[{k:"plan",n:"Planificación",r:[0,6]},{k:"time",n:"Gestión del tiempo",r:[6,10]},{k:"org",n:"Organización",r:[10,13]},{k:"emo",n:"Regulación emocional",r:[13,16]},{k:"beh",n:"Regulación conductual",r:[16,20]}];
+const FORMS={
+ padres:{title:"Cuestionario para padres y/o representante (2 a 6 años)",who:"Padre, madre o representante",ctx:"en el entorno familiar o cotidiano, considerando lo esperado para su edad",items:[
+  "Le cuesta iniciar o mantener una actividad o juego sencillo (como colorear, armar un rompecabezas o dibujar) hasta terminarlo con apoyo.",
+  "Tiene dificultad para elegir qué hacer cuando hay varias opciones de juego o actividades frente a él/ella.",
+  "Si su primer intento para resolver algo no funciona (por ejemplo, encajar una pieza o alcanzar un objeto), le cuesta probar otra idea.",
+  "Se molesta o frustra con facilidad cuando una tarea o juego le resulta un poco difícil.",
+  "Tiene problemas para retomar un juego o actividad si es interrumpido/a.",
+  "Le cuesta seguir un plan o secuencia sencilla de pasos (por ejemplo, lavarse las manos, ponerse el pijama y cepillarse los dientes) incluso con guía.",
+  "Le cuesta detener un juego o actividad que le gusta para pasar a algo que toca hacer (comer, bañarse, salir de casa).",
+  "Tarda mucho en prepararse para rutinas diarias (vestirse, desayunar, salir) a pesar de los recordatorios.",
+  "Se concentra tanto en un juego o programa que parece «olvidar» otras rutinas o avisos cercanos.",
+  "Le cuesta esperar un turno corto o aguardar unos momentos cuando se le pide paciencia.",
+  "Pierde o deja olvidados con frecuencia sus juguetes, zapatos, vasos o pertenencias habituales.",
+  "Deja desordenado su espacio de juego o habitación y le cuesta guardar o ubicar sus cosas aun con ayuda.",
+  "Olvida recados o consignas simples de uno o dos pasos poco después de haberlas escuchado.",
+  "Reacciona con llanto intenso o enojo cuando algo no sale como esperaba.",
+  "Se irrita rápidamente ante pequeñas molestias.",
+  "Pequeñas frustraciones cotidianas (que se caiga algo, que no le salga lo que quiere hacer) desencadenan respuestas emocionales desproporcionadas.",
+  "Actúa por impulso antes de pensar (correr, empujar, golpear o tomar algo sin esperar).",
+  "Habla o responde sin detenerse a pensar en el momento.",
+  "Toma decisiones precipitadas en el juego sin considerar consecuencias obvias (por ejemplo, trepar a un lugar inseguro).",
+  "Actúa «en el momento» y le cuesta sostener una meta sencilla a corto plazo (como terminar de recoger un grupo de juguetes antes de sacar otro)."]},
+ maestros:{title:"Cuestionario para maestros (2 a 6 años)",who:"Maestro o maestra",ctx:"en el aula, patios o actividades escolares, en comparación con sus compañeros de edad similar",items:[
+  "Le cuesta dar inicio o sostener la participación en una actividad guiada o de mesa hasta concluirla.",
+  "Tiene dificultad para decidir qué rincón, material o actividad elegir durante el juego libre o trabajo por estaciones.",
+  "Cuando una estrategia en una construcción, manualidad o juego grupal no funciona, le cuesta intentar un nuevo enfoque.",
+  "Se frustra o desanima fácilmente ante retos que exigen un poco más de esfuerzo.",
+  "Le cuesta continuar la actividad escolar tras una interrupción (un aviso, cambio de compañero o pausa).",
+  "Presenta dificultad para seguir una secuencia de pasos en una actividad estructurada (p. ej., cortar, pegar y guardar).",
+  "Le cuesta cerrar una actividad o juego atractivo para realizar la transición hacia la siguiente rutina del aula (merienda, baño, salida).",
+  "Es lento/a para iniciar o completar rutinas de transición grupal (guardar materiales, ponerse el morral, hacer la fila) aun con señales visuales o verbales.",
+  "Se absorbe tanto en una actividad o detalle que no atiende a los avisos de cambio de tiempo o cierre de actividad.",
+  "Le cuesta esperar su turno para hablar, participar o recibir material durante las dinámicas grupales.",
+  "Extravía o deja dispersos con frecuencia sus materiales escolares (lápices, hojas, lonchera, suéter).",
+  "Deja desordenada su mesa o área de trabajo y requiere apoyo constante para ordenar o devolver materiales a su lugar.",
+  "Olvida instrucciones verbales breves (de uno o dos pasos) dadas a la clase o al grupo poco después de escucharlas.",
+  "Se altera, llora o se molesta notablemente ante cambios imprevistos en la rutina o cuando las cosas no salen como anticipaba.",
+  "Muestra baja tolerancia a la frustración o irritabilidad rápida en situaciones cotidianas del aula.",
+  "Reacciona con malestar intenso ante contratiempos menores (que se rompa una hoja, perder en un juego o no ser elegido primero).",
+  "Actúa impulsivamente sin detenerse a pensar (interrumpe bruscamente, arrebata objetos o se mueve sin esperar).",
+  "Dice o hace cosas sin reflexionar sobre la situación o las normas del grupo.",
+  "Actúa sin medir consecuencias inmediatas en el juego.",
+  "Se deja llevar por el estímulo inmediato y le cuesta mantener el rumbo hacia una consigna o meta simple de la actividad."]}
+};
+
+/* ---------- navegación ---------- */
+const VIEWS=["inicio","padres","maestros","resultados"];
+function route(){const v=VIEWS.includes(location.hash.slice(1))?location.hash.slice(1):"inicio";
+  VIEWS.forEach(x=>$("v-"+x).hidden=x!==v);document.querySelectorAll("nav a").forEach(a=>a.toggleAttribute("aria-current",a.dataset.v===v)&&a.setAttribute("aria-current","page"));
+  if(v==="padres"||v==="maestros")renderForm(v);if(v==="resultados")renderRes();window.scrollTo(0,0)}
+window.addEventListener("hashchange",route);
+
+/* ---------- formulario ---------- */
+const drafts={};
+function renderForm(f){
+  const F=FORMS[f],el=$("v-"+f),d=drafts[f]||(drafts[f]={answers:Array(20).fill(null)});
+  el.innerHTML='<h1>'+esc(F.title)+'</h1><p class="lead">Lea cada afirmación y marque con qué frecuencia el niño o la niña presenta esta dificultad durante las <b>últimas 4 semanas</b> '+F.ctx+'.</p>'+
+   '<form class="panel" id="form-'+f+'" novalidate><div class="fields">'+
+    '<div class="row"><div><label for="'+f+'-cid">ID del niño</label><input id="'+f+'-cid" required autocomplete="off" autocapitalize="characters" placeholder="ej. MDC-014" value="'+esc(d.cid||"")+'"></div><div><label for="'+f+'-dob">Fecha de nacimiento del niño</label><input id="'+f+'-dob" type="date" required value="'+esc(d.dob||"")+'"></div></div>'+
+    '<div class="row"><div><label for="'+f+'-who">Quién responde</label><input id="'+f+'-who" placeholder="'+esc(F.who)+'" value="'+esc(d.who||"")+'"></div><div><label for="'+f+'-rel">'+(f==="padres"?"Relación con el niño":"Grado o sala")+'</label><input id="'+f+'-rel" placeholder="'+(f==="padres"?"Madre, padre, abuela…":"Ej. Maternal B, 1.er nivel")+'" value="'+esc(d.rel||"")+'"></div></div>'+
+   '</div><div class="scale" aria-hidden="true">'+SCALE.map((s,i)=>'<span><b style="font-family:var(--f-mono)">'+i+'</b><br>'+s+'</span>').join("")+'</div>'+
+   DOMS.map((D,di)=>'<div class="dom"><h3>'+String.fromCharCode(65+di)+'. '+D.n+'</h3>'+F.items.slice(D.r[0],D.r[1]).map((t,j)=>{const i=D.r[0]+j;return '<fieldset class="q" id="'+f+'-q'+i+'" style="border:0;margin:0;padding-inline:0"><legend style="padding:0"><p><b>'+(i+1)+'</b>'+esc(t)+'</p></legend><div class="opts">'+[0,1,2,3].map(v=>'<input type="radio" name="'+f+'-a'+i+'" id="'+f+'-a'+i+'-'+v+'" value="'+v+'"'+(d.answers[i]===v?" checked":"")+'><label for="'+f+'-a'+i+'-'+v+'"><b>'+v+'</b>'+SCALE[v]+'</label>').join("")+'</div></fieldset>'}).join("")+'</div>').join("")+
+   '<h3>Comentarios (opcional)</h3><textarea id="'+f+'-com" rows="3" placeholder="Algo más que quiera contar sobre el niño o la niña">'+esc(d.com||"")+'</textarea>'+
+   '<div class="progress"><div class="bar"><i id="'+f+'-bar"></i></div><span id="'+f+'-cnt" style="font:600 .85rem var(--f-mono)"></span><button type="submit" class="btn">Enviar</button></div><div class="msg" id="'+f+'-msg"></div></form>';
+  const form=$("form-"+f);
+  const sync=()=>{d.cid=$(f+"-cid").value;d.dob=$(f+"-dob").value;d.who=$(f+"-who").value;d.rel=$(f+"-rel").value;d.com=$(f+"-com").value;const n=d.answers.filter(x=>x!=null).length;$(f+"-bar").style.width=(n/20*100)+"%";$(f+"-cnt").textContent=n+"/20"};
+  form.addEventListener("input",sync);
+  form.addEventListener("change",e=>{const m=/-a(\d+)$/.exec(e.target.name||"");if(m){d.answers[+m[1]]=+e.target.value;$(f+"-q"+m[1]).classList.remove("miss")}sync()});
+  sync();
+  form.addEventListener("submit",async e=>{e.preventDefault();sync();const msg=$(f+"-msg");
+    const miss=d.answers.map((a,i)=>a==null?i:-1).filter(i=>i>=0);
+    if(!d.cid.trim()||!d.dob){msg.className="msg err";msg.textContent="Escriba el ID del niño y su fecha de nacimiento.";$(f+"-cid").focus();return}
+    if(miss.length){miss.forEach(i=>$(f+"-q"+i).classList.add("miss"));msg.className="msg err";msg.textContent="Faltan "+miss.length+" preguntas por responder (marcadas en rojo).";$(f+"-q"+miss[0]).scrollIntoView({behavior:"smooth",block:"center"});return}
+    const doc={form:f,childId:d.cid.trim().toUpperCase(),dob:d.dob,respondent:d.who.trim(),relation:d.rel.trim(),comments:d.com.trim(),date:new Date().toISOString(),answers:d.answers.slice(),scores:score(d.answers)};
+    doc.ageMonths=ageMonths(doc.dob,doc.date);
+    let ok=false;try{const db=await dbP;if(db){await db.collection("questionnaires").add(doc);ok=true}}catch(err){console.log(err)}
+    if(!ok)localOnly.push(doc);
+    drafts[f]={answers:Array(20).fill(null)};
+    el.innerHTML='<div class="panel" style="text-align:center;padding:32px"><h1>¡Gracias!</h1><p>'+(ok?'Las respuestas sobre <b>'+esc(doc.childId)+'</b> se guardaron.':'No se pudo guardar en el registro compartido.  Las respuestas siguen visibles en Resultados mientras no cierre esta página.')+'</p><div class="btns" style="justify-content:center"><a class="btn" href="#resultados" id="seeRes">Ver resultados</a><a class="btn alt" href="#inicio">Volver al inicio</a></div></div>';
+    $("seeRes").onclick=()=>{selChild=doc.childId};window.scrollTo(0,0);
+  });
+}
+function score(a){const out={total:a.reduce((x,y)=>x+y,0)};DOMS.forEach(D=>{const s=a.slice(D.r[0],D.r[1]);out[D.k]=Math.round(s.reduce((x,y)=>x+y,0)/s.length*100)/100});return out}
+const band=v=>v==null?null:v<=1?"low":v<2?"mid":"high";
+const BAND_ES={low:"Dificultad baja",mid:"Dificultad moderada",high:"Dificultad frecuente"};
+
+/* ---------- datos ---------- */
+let rows=[],localOnly=[],loaded=false,loadErr=null,selChild=null;
+const dbP=(window.claude&&window.claude.use?window.claude.use("db"):Promise.resolve(null)).catch(()=>null);
+dbP.then(db=>{
+  if(!db){loaded=true;loadErr="";renderRes();return}
+  const to=setTimeout(()=>{if(!loaded){loadErr="Las respuestas están tardando en cargar.";renderRes()}},10000);
+  db.collection("questionnaires").orderBy("date","asc").onSnapshot(s=>{clearTimeout(to);loaded=true;loadErr=null;rows=s.docs.map(d=>d.data());renderRes()},()=>{clearTimeout(to);loaded=true;loadErr="No se pudieron cargar las respuestas.";renderRes()});
+});
+const all=()=>rows.concat(localOnly);
+
+/* ---------- resultados ---------- */
+function renderRes(){
+  if($("v-resultados").hidden)return;
+  const body=$("resBody"),sel=$("pickChild"),list=all();
+  const ids=[...new Set(list.map(r=>r.childId))].sort(),prev=sel.value;
+  sel.innerHTML=ids.map(i=>'<option>'+esc(i)+'</option>').join("");
+  if(selChild&&ids.includes(selChild))sel.value=selChild;else if(ids.includes(prev))sel.value=prev;
+  if(!loaded){body.innerHTML='<div class="empty panel">Cargando respuestas guardadas…</div>';return}
+  if(!ids.length){body.innerHTML='<div class="empty panel"><b>Aún no hay cuestionarios respondidos.</b><br>'+(loadErr?esc(loadErr)+'<br>':'')+'Cuando un padre o maestro responda, aquí verá el promedio por área y la comparación entre casa y escuela.</div>';return}
+  const rs=list.filter(r=>r.childId===sel.value).sort((a,b)=>a.date<b.date?-1:1);
+  const lastP=[...rs].reverse().find(r=>r.form==="padres"),lastM=[...rs].reverse().find(r=>r.form==="maestros");
+  body.innerHTML='<div class="stack">'+(loadErr?'<p class="msg err">'+esc(loadErr)+'</p>':'')+
+   '<div class="panel"><h2>Perfil por área (último de cada uno)</h2>'+DOMS.map(D=>{const p=lastP&&lastP.scores[D.k],m=lastM&&lastM.scores[D.k];return '<div class="domrow"><span>'+D.n+'</span><div class="track">'+(p!=null?'<i style="left:'+(p/3*100)+'%;background:var(--home)" title="Casa '+p+'"></i>':'')+(m!=null?'<i style="left:'+(m/3*100)+'%;background:var(--school)" title="Escuela '+m+'"></i>':'')+'</div><b>'+(p!=null?p.toFixed(2):"—")+'<br><span style="color:var(--school)">'+(m!=null?m.toFixed(2):"—")+'</span></b></div>'}).join("")+
+   '<div class="legend"><span><i style="background:var(--home)"></i>Casa (padres)'+(lastP?' · '+esc(fdate(lastP.date)):' · sin responder')+'</span><span><i style="background:var(--school)"></i>Escuela (maestros)'+(lastM?' · '+esc(fdate(lastM.date)):' · sin responder')+'</span><span>Fondo: verde 0–1 · amarillo 1–2 · rojo 2–3</span></div></div>'+
+   '<div class="panel report"><h2>Interpretación</h2>'+interp(lastP,lastM)+'</div>'+
+   '<div class="panel"><h2>Todas las respuestas de '+esc(sel.value)+'</h2><div class="tablewrap"><table><thead><tr><th>Fecha</th><th>Edad</th><th>Formulario</th><th>Responde</th>'+DOMS.map(D=>'<th>'+D.n.split(" ").pop()+'</th>').join("")+'<th>Total</th><th></th></tr></thead><tbody>'+
+   rs.slice().reverse().map((r,i)=>'<tr><td>'+esc(new Date(r.date).toLocaleDateString("es"))+'</td><td>'+fmtAge(r.ageMonths)+'</td><td>'+(r.form==="padres"?"Padres":"Maestros")+'</td><td>'+esc(r.respondent||"")+(r.relation?' ('+esc(r.relation)+')':'')+'</td>'+DOMS.map(D=>'<td><span class="chip '+band(r.scores[D.k])+'">'+r.scores[D.k].toFixed(2)+'</span></td>').join("")+'<td>'+r.scores.total+'/60</td><td><button type="button" data-d="'+esc(r.date)+'">Ver ítems</button></td></tr>').join("")+
+   '</tbody></table></div><div id="itemBox"></div><div class="btns"><button type="button" class="btn alt" id="csv">Exportar CSV</button><button type="button" class="btn alt" id="copy">Copiar interpretación</button></div><div class="msg" id="resMsg"></div></div></div>';
+  body.querySelectorAll("[data-d]").forEach(b=>b.onclick=()=>{const r=rs.find(x=>x.date===b.dataset.d);const F=FORMS[r.form];
+    $("itemBox").innerHTML='<h3>'+(r.form==="padres"?"Padres":"Maestros")+' · '+esc(fdate(r.date))+'</h3>'+F.items.map((t,i)=>'<div class="q" style="padding:8px 0"><p style="margin:0"><b>'+(i+1)+'</b>'+esc(t)+' — <span class="chip '+(r.answers[i]>=2?"high":r.answers[i]===1?"mid":"low")+'">'+r.answers[i]+' · '+SCALE[r.answers[i]]+'</span></p></div>').join("")+(r.comments?'<p class="note"><b>Comentarios:</b> '+esc(r.comments)+'</p>':'');$("itemBox").scrollIntoView({behavior:"smooth"})});
+  $("csv").onclick=()=>saveCsv(list);
+  $("copy").onclick=()=>{const el=body.querySelector(".report");navigator.clipboard.writeText(el.innerText).then(()=>{$("resMsg").textContent="Interpretación copiada."},()=>{const rg=document.createRange();rg.selectNodeContents(el);const s=getSelection();s.removeAllRanges();s.addRange(rg);$("resMsg").textContent="Texto seleccionado; cópielo con el menú del dispositivo."})};
+}
+$("pickChild").onchange=()=>{selChild=$("pickChild").value;renderRes()};
+function interp(P,M){
+  const o=[];if(!P&&!M)return '<p>Sin respuestas.</p>';
+  const line=(r,src)=>{const hi=DOMS.filter(D=>r.scores[D.k]>=2),mid=DOMS.filter(D=>r.scores[D.k]>1&&r.scores[D.k]<2),low=DOMS.filter(D=>r.scores[D.k]<=1);
+    return '<p><b>'+src+'</b> ('+esc(fdate(r.date))+', '+esc(fmtAgeLong(r.ageMonths))+', puntuación total '+r.scores.total+'/60). '+(low.length?'Fortalezas relativas en '+list(low)+'. ':'')+(mid.length?'Dificultad moderada en '+list(mid)+': conviene observar el contexto (fatiga, lenguaje, estimulación) y aplicar apoyos estructurados como anticipación visual y rutinas claras. ':'')+(hi.length?'<b>Dificultad frecuente en '+list(hi)+'</b>: amerita revisar los ítems específicos y considerar una consulta con pediatría, psicología infantil o psicopedagogía si afecta la convivencia, el aprendizaje o el bienestar. ':'')+'</p>'};
+  if(P)o.push(line(P,"Casa (padres)"));if(M)o.push(line(M,"Escuela (maestros)"));
+  if(P&&M){const both=DOMS.filter(D=>P.scores[D.k]>1&&M.scores[D.k]>1),home=DOMS.filter(D=>P.scores[D.k]>1&&M.scores[D.k]<=1),school=DOMS.filter(D=>M.scores[D.k]>1&&P.scores[D.k]<=1),gap=DOMS.filter(D=>Math.abs(P.scores[D.k]-M.scores[D.k])>=1);
+    o.push('<p><b>Casa frente a escuela.</b> '+(both.length?'Las dificultades en '+list(both)+' aparecen en ambos entornos, un patrón más transversal. ':'')+(home.length?'En '+list(home)+' las dificultades se concentran en casa (por ejemplo, rutinas de cierre, sueño o transiciones familiares). ':'')+(school.length?'En '+list(school)+' las dificultades se concentran en la escuela (por ejemplo, demandas grupales, espera de turnos o transiciones del aula). ':'')+(!both.length&&!home.length&&!school.length?'Ambos informantes describen dificultades bajas en todas las áreas. ':'')+(gap.length?'Hay una diferencia de un punto o más entre informantes en '+list(gap)+'; conviene conversar con ambos para entender la situación.':'')+'</p>');}
+  else o.push('<p class="note">Falta el cuestionario de '+(P?'maestros':'padres')+' para comparar casa y escuela.</p>');
+  o.push('<p class="note">Guía orientativa basada en la lógica de puntuación por dominios del ESQ-R, adaptada a la observación del adulto. Sin normas por edad. No constituye un diagnóstico.</p>');
+  return o.join("")}
+const list=a=>{const n=a.map(D=>D.n.toLowerCase());return n.length<2?n[0]:n.slice(0,-1).join(", ")+" y "+n[n.length-1]};
+
+/* ---------- CSV ---------- */
+async function saveCsv(list){const cols=["participant_id","date_of_birth","date","age_months","form","respondent","relation",...Array.from({length:20},(_,i)=>"item_"+(i+1)),...DOMS.map(D=>D.k+"_mean"),"total_0_60","comments"];
+  const q=v=>{v=v==null?"":String(v);return /[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};
+  const text=[cols].concat(list.map(r=>[r.childId,r.dob,r.date,r.ageMonths,r.form,r.respondent,r.relation,...r.answers,...DOMS.map(D=>r.scores[D.k]),r.scores.total,r.comments])).map(r=>r.map(q).join(",")).join("\n");
+  try{const d=await window.claude.use("downloads");if(!d)throw 0;await d.save({filename:"cuestionarios_FE.csv",data:new Blob([text],{type:"text/csv"})})}
+  catch(e){const ta=document.createElement("textarea");ta.rows=6;ta.value=text;ta.readOnly=true;$("resBody").prepend(ta);ta.select()}}
+
+function ageMonths(dob,at){if(!dob)return null;const b=new Date(dob+"T00:00:00"),d=new Date(at);let m=(d.getFullYear()-b.getFullYear())*12+(d.getMonth()-b.getMonth());if(d.getDate()<b.getDate())m--;return m}
+const fmtAge=m=>m==null?"—":Math.floor(m/12)+" a "+(m%12)+" m";
+const fmtAgeLong=m=>m==null?"edad no registrada":Math.floor(m/12)+" años y "+(m%12)+" meses";
+const fdate=d=>new Date(d).toLocaleDateString("es",{day:"numeric",month:"long",year:"numeric"});
+route();
+(function(){var k=document.getElementById("accKey"),m=document.getElementById("keyMsg");if(!k)return;k.value=FE_STORE.getKey();
+ var st=function(){var p=FE_STORE.pending();m.className="msg";m.textContent=(FE_STORE.hasUrl()?"":"Falta configurar la hoja de Google (config.js). ")+(p?p+" resultado(s) pendientes de enviar.":"")};st();
+ document.getElementById("saveKey").onclick=function(){var v=k.value.trim();m.textContent="Comprobando…";FE_STORE.test(v).then(function(r){if(r.ok){FE_STORE.setKey(v);m.className="msg ok";m.textContent="Clave correcta. Este dispositivo ya puede ver todos los resultados."}else{m.className="msg err";m.textContent=r.error==="clave"?"Clave incorrecta.":r.error==="sin_url"?"Falta configurar la hoja de Google.":"No se pudo comprobar (sin conexión)."}})}})();
+
+})();
+</script>
+</body></html>

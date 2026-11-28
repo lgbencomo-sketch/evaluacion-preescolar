@@ -1,0 +1,521 @@
+<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Dibuja tu Casa</title><style>:root{color-scheme:light;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}body{margin:0;font:14px system-ui,sans-serif}img{max-width:100%}[hidden]{display:none!important}</style></head><body>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito+Sans:opsz,wght@6..12,400;6..12,600;6..12,700&family=JetBrains+Mono:wght@400;600&display=swap">
+<style>
+/* Layout: panel del examinador (Aplicar / Puntuar / Progreso) + lienzo a pantalla completa con paleta de crayones a la izquierda */
+:root{
+  --bg:#f6f3ee; --surface:#ffffff; --fg:#2a2420; --muted:#6d645c; --line:#e3dcd3; --paper:#fffdf8;
+  --accent:#c2562e; --ok:#1f9d55; --bad:#d6312b; --plan:#2a6fdb; --org:#8e5bd8; --det:#e39a00;
+  --f-display:"Fredoka",system-ui,sans-serif; --f-body:"Nunito Sans",system-ui,sans-serif; --f-mono:"JetBrains Mono",ui-monospace,monospace;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#17140f; --surface:#221e19; --fg:#efe9e1; --muted:#a99f94; --line:#3a332b; --paper:#fffdf8;
+  --accent:#e57a4f; --ok:#3cc274; --bad:#ef5149; --plan:#6c9ff0; --org:#a77ce8; --det:#f5b630; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#17140f; --surface:#221e19; --fg:#efe9e1; --muted:#a99f94; --line:#3a332b; --paper:#fffdf8;
+  --accent:#e57a4f; --ok:#3cc274; --bad:#ef5149; --plan:#6c9ff0; --org:#a77ce8; --det:#f5b630; color-scheme:dark}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{background:var(--bg);color:var(--fg);font-family:var(--f-body);font-size:15px;line-height:1.5}
+.wrap{max-width:1080px;margin:0 auto;padding-block:20px 48px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+header{display:flex;flex-wrap:wrap;align-items:center;gap:12px 24px;justify-content:space-between;margin-bottom:20px}
+.brand{display:flex;align-items:center;gap:12px}
+.brand h1{font-family:var(--f-display);font-weight:700;font-size:1.6rem;margin:0}
+.brand small{display:block;color:var(--muted);font-size:.85rem}
+.tabs{display:flex;gap:4px;background:var(--surface);border:1px solid var(--line);border-radius:999px;padding:4px;flex-wrap:wrap}
+.tabs button{border:0;background:none;font:600 .95rem var(--f-body);color:var(--muted);padding:10px 16px;border-radius:999px;cursor:pointer;min-height:44px}
+.tabs button[aria-selected="true"]{background:var(--fg);color:var(--bg)}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:20px}
+@media (max-width:820px){.grid{grid-template-columns:minmax(0,1fr)}}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:20px;min-width:0}
+h2{font-family:var(--f-display);font-weight:600;font-size:1.2rem;margin:0 0 12px}
+h3{font-size:.78rem;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin:18px 0 8px}
+label{display:block;font-weight:600;font-size:.88rem;margin-bottom:4px}
+input,select,textarea{width:100%;font:inherit;font-size:16px;color:var(--fg);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:10px 12px;min-height:44px}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.fields{display:flex;flex-direction:column;gap:12px}
+.btn{font:700 1rem var(--f-body);border:0;border-radius:10px;padding:12px 20px;min-height:48px;cursor:pointer;background:var(--accent);color:#fff}
+.btn.alt{background:var(--surface);color:var(--fg);border:1px solid var(--line)}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+.btns{display:flex;flex-wrap:wrap;gap:10px;margin-top:16px}
+ol.steps{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:6px;font-size:.92rem}
+.spec{font-family:var(--f-mono);font-size:.8rem;color:var(--muted);display:grid;grid-template-columns:auto 1fr;gap:2px 14px;margin:0}
+.spec dt{color:var(--fg)}.spec dd{margin:0}
+.note{color:var(--muted);font-size:.85rem}
+.msg{margin-top:10px;font-size:.9rem;min-height:1.3em}.msg.err{color:var(--bad)}
+/* lienzo */
+#stage{position:fixed;inset:0;z-index:50;background:var(--bg);display:grid;grid-template-columns:auto 1fr;gap:12px;padding:calc(12px + env(safe-area-inset-top,0px)) calc(12px + env(safe-area-inset-right,0px)) calc(12px + env(safe-area-inset-bottom,0px)) calc(12px + env(safe-area-inset-left,0px));touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;overscroll-behavior:none}
+.palette{display:flex;flex-direction:column;gap:10px;align-items:center;justify-content:center}
+.crayon{width:58px;height:58px;border-radius:50%;border:4px solid var(--surface);box-shadow:0 0 0 2px var(--line);cursor:pointer;touch-action:none}
+.crayon.on{box-shadow:0 0 0 4px var(--fg)}
+.crayon.eraser{background:var(--surface);font-size:1.6rem;display:flex;align-items:center;justify-content:center}
+.paperwrap{position:relative;display:flex;align-items:center;justify-content:center;min-width:0;min-height:0}
+#paper{background:var(--paper);border-radius:12px;box-shadow:0 1px 0 var(--line),0 4px 18px rgba(0,0,0,.08);touch-action:none;max-width:100%;max-height:100%}
+.exam{position:absolute;top:8px;right:8px;display:flex;gap:8px;z-index:3}
+.exam button{font:600 .85rem var(--f-body);background:var(--surface);color:var(--fg);border:1px solid var(--line);border-radius:8px;padding:8px 12px;cursor:pointer;min-height:40px}
+.exam.obs{top:auto;bottom:8px;right:8px;left:8px;justify-content:flex-end;flex-wrap:wrap;opacity:.85}
+.exam.obs button{font-size:.78rem;min-height:36px;padding:6px 10px}
+.exam.obs b{font-family:var(--f-mono);margin-left:4px}
+.exam .clock{font:600 .85rem var(--f-mono);background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:8px 10px;color:var(--muted)}
+#stageMsg{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;text-align:center;padding:24px;background:var(--bg);z-index:4}
+#stageMsg h2{font-size:clamp(1.6rem,5vw,2.6rem)}
+#stageMsg p{font-size:1.15rem;max-width:44ch;margin:0}
+#stageMsg .examiner{font-size:.9rem;color:var(--muted);max-width:52ch}
+/* puntuación */
+.scorewrap{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:20px;align-items:start}
+@media (max-width:900px){.scorewrap{grid-template-columns:minmax(0,1fr)}}
+.drawbox{background:var(--paper);border-radius:12px;border:1px solid var(--line);overflow:hidden}
+.drawbox svg{display:block;width:100%;height:auto}
+.metrics{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:12px}
+.metric{background:var(--bg);border-radius:8px;padding:8px 10px}
+.metric b{display:block;font:600 1.05rem var(--f-mono);font-variant-numeric:tabular-nums}
+.metric span{font-size:.76rem;color:var(--muted)}
+.item{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 12px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
+.item p{margin:0;font-size:.86rem}.item p b{font-size:.92rem}
+.item .hint{grid-column:1/-1;font-size:.78rem;color:var(--muted)}
+.seg{display:flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.seg button{border:0;background:var(--surface);color:var(--fg);font:700 .95rem var(--f-mono);width:44px;height:40px;cursor:pointer}
+.seg button+button{border-left:1px solid var(--line)}
+.seg button.on{background:var(--fg);color:var(--bg)}
+.seg button.ai{box-shadow:inset 0 -3px 0 var(--accent)}
+.checks{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 12px}
+.checks label{display:flex;gap:8px;align-items:center;font-weight:400;font-size:.9rem;min-height:36px;margin:0}
+.checks input{width:22px;height:22px;min-height:0;flex:none}
+.checks label.ai{color:var(--accent);font-weight:700}
+.sec{border-left:4px solid var(--plan);padding-left:12px;margin-top:18px}
+.sec.org{border-color:var(--org)}.sec.det{border-color:var(--det)}
+.sec h3{margin-top:0}
+.totals{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:12px 0}
+@media (max-width:600px){.totals{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.tot{background:var(--bg);border-radius:10px;padding:10px}
+.tot b{display:block;font:700 1.4rem var(--f-display);font-variant-numeric:tabular-nums}
+.tot span{font-size:.78rem;color:var(--muted)}
+.aibox{background:var(--bg);border-radius:10px;padding:12px;margin-top:12px;font-size:.88rem}
+/* progreso */
+.toolbar{display:flex;flex-wrap:wrap;gap:12px;align-items:end;margin-bottom:16px}.toolbar > div{min-width:180px;flex:1}
+.gallery{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px;margin-bottom:16px}
+.thumb{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:8px;cursor:pointer;text-align:left;font:inherit;color:var(--fg)}
+.thumb.sel{outline:3px solid var(--accent)}
+.thumb svg{display:block;width:100%;height:auto;background:var(--paper);border-radius:6px}
+.thumb span{display:block;font-size:.78rem;color:var(--muted);margin-top:4px}
+.charts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin-bottom:16px}
+@media (max-width:760px){.charts{grid-template-columns:minmax(0,1fr)}}
+.chart svg{width:100%;height:auto;display:block}
+.chart svg text{fill:var(--muted);font:11px var(--f-mono)}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:.8rem;color:var(--muted);margin-top:6px}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px;vertical-align:-1px}
+.report{max-width:72ch}.report p{margin:0 0 12px}.report h3{margin-top:20px}
+.report .meta{font-family:var(--f-mono);font-size:.8rem;color:var(--muted);margin-bottom:14px}
+.empty{padding:32px;text-align:center;color:var(--muted)}
+.chip{display:inline-block;padding:1px 8px;border-radius:999px;font-size:.75rem;font-weight:700;background:var(--bg);border:1px solid var(--line)}
+.chip.warn{color:var(--det)}
+</style>
+
+<div class="wrap">
+  <header>
+    <a href="index.html" class="back" style="font-weight:700;color:inherit;text-decoration:none;margin-right:4px" aria-label="Volver al inicio">← Inicio</a><div class="brand">
+      <svg width="46" height="46" viewBox="0 0 100 100" aria-hidden="true"><path d="M18 50 L50 20 L82 50" fill="none" stroke="var(--accent)" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/><rect x="26" y="48" width="48" height="36" fill="none" stroke="var(--fg)" stroke-width="6" stroke-linejoin="round"/><rect x="44" y="62" width="12" height="22" fill="var(--det)"/></svg>
+      <div><h1>Dibuja tu Casa</h1><small>Dibujo de la casa y la familia: planificación, organización y detalle · 2 a 6 años</small></div>
+    </div>
+    <div class="tabs" role="tablist">
+      <button role="tab" id="tabRun" aria-selected="true">Aplicar</button>
+      <button role="tab" id="tabScore" aria-selected="false">Puntuar</button>
+      <button role="tab" id="tabProg" aria-selected="false">Progreso</button>
+    </div>
+  </header>
+
+  <section id="viewRun" class="grid">
+    <div class="panel">
+      <h2>Nueva sesión</h2>
+      <form id="setup" class="fields">
+        <div class="row">
+          <div><label for="cid">ID del niño</label><input id="cid" required placeholder="ej. MDC-014" autocomplete="off" autocapitalize="characters"></div>
+          <div><label for="dob">Fecha de nacimiento</label><input id="dob" type="date" required></div>
+        </div>
+        <div class="row">
+          <div><label for="examiner">Examinador</label><input id="examiner" placeholder="Iniciales"></div>
+          <div><label for="tool">Herramienta</label><select id="tool"><option>Dedo</option><option>Apple Pencil / lápiz</option></select></div>
+        </div>
+        <div class="row">
+          <div><label for="hand">Mano usada</label><select id="hand"><option>Derecha</option><option>Izquierda</option><option>Cambia de mano</option></select></div>
+          <div><label for="setting">Lugar</label><select id="setting"><option>Sala tranquila</option><option>Aula</option><option>Casa</option><option>Consultorio</option></select></div>
+        </div>
+        <div><label for="notes">Observaciones previas</label><textarea id="notes" rows="2" placeholder="Estado de ánimo, sueño, algo inusual hoy"></textarea></div>
+        <div class="btns"><button type="submit" class="btn">Empezar a dibujar</button></div>
+        <div class="msg" id="setupMsg"></div>
+      </form>
+    </div>
+    <div class="panel">
+      <h2>Instrucciones para el examinador</h2>
+      <ol class="steps">
+        <li>iPad en horizontal, apoyado en la mesa. Con lápiz o con el dedo, según lo que use el niño en casa. Registre cuál usó.</li>
+        <li>Diga una sola vez: <i>«Dibuja una casa y las personas que viven en esa casa. Hazlo lo mejor que puedas. Avísame cuando termines.»</i></li>
+        <li>No dé ejemplos ni diga qué dibujar. Si pregunta, responda: <i>«Como tú quieras.»</i> Si se detiene más de 30 s, puede decir una vez: <i>«¿Falta algo?»</i></li>
+        <li>Tiene 6 crayones y una goma. El tiempo máximo es 10 minutos (el reloj del examinador está arriba a la derecha).</li>
+        <li>Cuando el niño diga que terminó, pulse <b>«Terminado»</b> y pregúntele: <i>«Cuéntame tu dibujo. ¿Quiénes son?»</i> Anote sus respuestas en la pantalla de puntuación.</li>
+        <li>Después puntúe con la rúbrica en la pestaña <b>Puntuar</b>. Puede pedir una sugerencia a Claude, pero la puntuación final es suya.</li>
+      </ol>
+      <h3>Qué registra la aplicación sola</h3>
+      <dl class="spec">
+        <dt>Latencia</dt><dd>tiempo hasta el primer trazo</dd>
+        <dt>Pausas</dt><dd>detenciones de más de 3 s (planificación)</dd>
+        <dt>Secuencia</dt><dd>si empezó por formas grandes y luego detalles</dd>
+        <dt>Espacio</dt><dd>área ocupada y centrado en la hoja</dd>
+        <dt>Revisión</dt><dd>uso de la goma</dd>
+        <dt>Repetición</dt><dd>se guarda el trazado para verlo dibujarse otra vez</dd>
+      </dl>
+      <p class="note">La rúbrica describe el desarrollo del dibujo y las funciones ejecutivas que intervienen. No es una prueba proyectiva y no constituye un diagnóstico.</p>
+    </div>
+  </section>
+
+  <section id="viewScore" hidden><div id="scoreBody"></div></section>
+
+  <section id="viewProg" hidden>
+    <div class="toolbar">
+      <div><label for="pickChild">Niño</label><select id="pickChild"></select></div>
+      <div><label for="metric">Eje de las gráficas</label><select id="metric"><option value="age">Edad al evaluar</option><option value="date">Fecha de evaluación</option></select></div>
+      <button class="btn alt" id="exportAll" type="button">Exportar CSV (todas)</button>
+    </div>
+    <div id="progBody"><div class="empty panel">Cargando sesiones guardadas…</div></div>
+  </section>
+</div>
+
+<div id="stage" hidden>
+  <div class="palette" id="palette"></div>
+  <div class="paperwrap" id="paperwrap">
+    <canvas id="paper"></canvas>
+    <div class="exam"><span class="clock" id="clock">0:00</span><button type="button" id="undoBtn">Deshacer</button><button type="button" id="doneBtn">Terminado</button></div>
+    <div class="exam obs" id="obs">
+      <button type="button" data-f="prompt">Di una indicación <b>0</b></button>
+      <button type="button" data-f="remind">Recordé la consigna <b>0</b></button>
+      <button type="button" data-f="offtask">Se distrajo <b>0</b></button>
+      <button type="button" data-f="plan">Dijo su plan <b>0</b></button>
+      <button type="button" data-f="frustr">Se frustró <b>0</b></button>
+    </div>
+  </div>
+  <div id="stageMsg" hidden></div>
+</div>
+
+<script src="config.js"></script>
+<script src="store.js" data-kind="dibujo"></script>
+<script>
+(function(){
+"use strict";
+const $=id=>document.getElementById(id);
+const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const W=1000,H=750,MAXMS=600000,PAUSE=3000;
+const CRAYONS=["#222222","#d6312b","#2a6fdb","#1f9d55","#f2b705","#8a5a2b"];
+
+/* ---------- rúbrica ---------- */
+const RUBRIC={
+ plan:{name:"Planificación",items:[
+  {id:"p1",t:"Secuencia global → detalle",d:"0: trazos sueltos sin orden · 1: mezcla formas y detalles · 2: primero las formas grandes (casa, cuerpos) y luego los detalles"},
+  {id:"p2",t:"Uso del espacio",d:"0: dibujo diminuto, en una esquina o fuera de la hoja · 1: tamaño o ubicación poco equilibrados · 2: tamaño adecuado y bien ubicado"},
+  {id:"p3",t:"Completa la consigna",d:"0: no aparece casa ni persona reconocible · 1: solo casa o solo personas · 2: casa y al menos una persona"},
+  {id:"p4",t:"Persistencia",d:"0: abandona enseguida · 1: termina con insistencia del examinador · 2: trabaja de forma sostenida hasta decir que terminó"}]},
+ org:{name:"Organización",items:[
+  {id:"o1",t:"Integración de la casa",d:"0: partes sueltas · 1: algunas partes unidas · 2: techo sobre paredes, puerta y ventanas dentro de la casa"},
+  {id:"o2",t:"Integración de la figura humana",d:"0: partes sueltas o garabato · 1: renacuajo (brazos/piernas salen de la cabeza) · 2: cabeza, tronco y extremidades unidos en su lugar"},
+  {id:"o3",t:"Proporciones",d:"0: sin relación de tamaños · 1: algunas desproporciones notables · 2: personas y casa con tamaños coherentes entre sí"},
+  {id:"o4",t:"Composición de la escena",d:"0: elementos dispersos o superpuestos · 1: elementos juntos sin línea de base · 2: escena ordenada, con suelo o línea de base común"}]},
+ reg:{name:"Autorregulación",items:[
+  {id:"r1",t:"Iniciación",d:"0: necesita 2 o más indicaciones o tarda más de 60 s · 1: una indicación o tarda 20–60 s · 2: empieza solo en menos de 20 s"},
+  {id:"r2",t:"Inhibición",d:"0: garabateo o relleno frecuente que tapa el dibujo · 1: algún garabateo ocasional · 2: trazos controlados y con intención"},
+  {id:"r3",t:"Persistencia y atención",d:"0: 3 o más desconexiones (se distrae o para más de 10 s) o dibuja menos de 30 s · 1: 1–2 desconexiones · 2: ninguna"},
+  {id:"r4",t:"Regulación emocional",d:"0: se frustra varias veces o abandona tras un error · 1: una frustración que supera · 2: tolera los errores con calma"}]},
+ mon:{name:"Monitoreo y flexibilidad",items:[
+  {id:"m1",t:"Memoria de trabajo",d:"0: olvida una parte de la consigna incluso tras recordársela · 1: necesita que se le recuerde · 2: recuerda casa y personas sin ayuda"},
+  {id:"m2",t:"Automonitoreo",d:"0: no revisa ni corrige · 1: añade o corrige solo tras una indicación · 2: corrige o completa por iniciativa propia"},
+  {id:"m3",t:"Flexibilidad",d:"0: repite la misma figura idéntica o se bloquea tras un error · 1: alguna variación entre figuras · 2: diferencia claramente a las personas y se adapta a los errores"},
+  {id:"m4",t:"Planificación verbal",d:"0: no verbaliza · 1: comenta mientras dibuja · 2: anuncia su plan antes de dibujar"}]},
+ mot:{name:"Control grafomotor (control, no función ejecutiva)",items:[
+  {id:"k1",t:"Control del trazo",d:"0: líneas temblorosas, formas abiertas, uniones que no coinciden · 1: control parcial · 2: formas cerradas, líneas firmes y uniones precisas"}]},
+ house:{name:"Detalles de la casa",checks:[["h_walls","Paredes"],["h_roof","Techo"],["h_door","Puerta"],["h_window","Ventana(s)"],["h_handle","Pomo o manija"],["h_chimney","Chimenea"],["h_ground","Suelo, camino o jardín"],["h_extra","Otros (cortinas, humo, sol, árbol…)"]]},
+ person:{name:"Detalles de la figura humana (la más completa)",checks:[["f_head","Cabeza"],["f_eyes","Ojos"],["f_nose","Nariz"],["f_mouth","Boca"],["f_hair","Pelo"],["f_trunk","Tronco"],["f_arms","Brazos"],["f_legs","Piernas"],["f_hands","Manos o dedos"],["f_feet","Pies"],["f_neck","Cuello"],["f_clothes","Ropa"]]}
+};
+const STAGES=["Garabato sin control","Garabato controlado / con nombre","Renacuajo (cefalópodo)","Preesquemático","Esquemático"];
+const STAGE_AGE=["≈2 años","≈2–3 años","≈3–4 años","≈4–5 años","≈5–7 años"];
+
+/* ---------- lienzo ---------- */
+let run=null;
+const cv=$("paper"),ctx=cv.getContext("2d");
+function fit(){const wr=$("paperwrap").getBoundingClientRect();const s=Math.min(wr.width/W,wr.height/H);const dpr=window.devicePixelRatio||1;
+  cv.style.width=(W*s)+"px";cv.style.height=(H*s)+"px";cv.width=Math.round(W*s*dpr);cv.height=Math.round(H*s*dpr);run&&(run.scale=s*dpr,redraw())}
+window.addEventListener("resize",()=>{if(!$("stage").hidden)fit()});
+function strokeWidth(st){return st.er?36:st.w||8}
+function drawStroke(c,st,scale){const p=st.p;if(p.length<3)return;c.save();c.scale(scale,scale);
+  c.globalCompositeOperation=st.er?"destination-out":"source-over";c.strokeStyle=st.er?"#000":st.c;c.fillStyle=st.c;c.lineWidth=strokeWidth(st);c.lineCap="round";c.lineJoin="round";
+  if(p.length===3){c.beginPath();c.arc(p[0],p[1],strokeWidth(st)/2,0,7);c.fill()}else{c.beginPath();c.moveTo(p[0],p[1]);for(let i=3;i<p.length;i+=3)c.lineTo(p[i],p[i+1]);c.stroke()}c.restore()}
+function redraw(){ctx.clearRect(0,0,cv.width,cv.height);run.strokes.forEach(s=>{if(!s.undone)drawStroke(ctx,s,run.scale)})}
+function buildPalette(){$("palette").innerHTML=CRAYONS.map((c,i)=>'<button type="button" class="crayon'+(i===0?' on':'')+'" data-i="'+i+'" style="background:'+c+'" aria-label="Color '+(i+1)+'"></button>').join("")+'<button type="button" class="crayon eraser" data-i="er" aria-label="Goma">🧽</button>';
+  $("palette").querySelectorAll(".crayon").forEach(b=>b.addEventListener("pointerdown",e=>{e.preventDefault();if(!run)return;$("palette").querySelectorAll(".crayon").forEach(x=>x.classList.remove("on"));b.classList.add("on");run.tool=b.dataset.i==="er"?"er":+b.dataset.i;run.events.push({t:now(),k:"tool",v:run.tool})}))}
+const now=()=>Math.round(performance.now()-run.t0);
+const active={};
+cv.addEventListener("pointerdown",e=>{if(!run||!run.drawing)return;e.preventDefault();cv.setPointerCapture(e.pointerId);
+  if(Object.keys(active).length&&e.pointerType==="touch")return; // palma
+  const pt=toPt(e);const er=run.tool==="er";const st={c:er?null:CRAYONS[run.tool],er:er?1:0,w:e.pointerType==="pen"?6:9,p:[pt[0],pt[1],now()]};
+  if(run.firstAt==null)run.firstAt=st.p[2];run.strokes.push(st);active[e.pointerId]=st;redraw()});
+cv.addEventListener("pointermove",e=>{const st=active[e.pointerId];if(!st)return;e.preventDefault();
+  const evs=e.getCoalescedEvents?e.getCoalescedEvents():[e];for(const ev of evs){const pt=toPt(ev),n=st.p.length;if(Math.hypot(pt[0]-st.p[n-3],pt[1]-st.p[n-2])>=2.5)st.p.push(pt[0],pt[1],now())}
+  redraw()});
+function endP(e){if(active[e.pointerId]){delete active[e.pointerId]}}
+cv.addEventListener("pointerup",endP);cv.addEventListener("pointercancel",endP);
+function toPt(e){const r=cv.getBoundingClientRect();return [Math.round((e.clientX-r.left)/r.width*W),Math.round((e.clientY-r.top)/r.height*H)]}
+$("stage").addEventListener("touchmove",e=>e.preventDefault(),{passive:false});
+$("stage").addEventListener("contextmenu",e=>e.preventDefault());
+$("undoBtn").onclick=()=>{if(!run)return;for(let i=run.strokes.length-1;i>=0;i--)if(!run.strokes[i].undone){run.strokes[i].undone=1;run.undos++;break}redraw()};
+
+function showMsg(html){const m=$("stageMsg");m.innerHTML=html;m.hidden=false;return m}
+async function startSession(meta){
+  run={meta,strokes:[],events:[],undos:0,tool:0,drawing:false,firstAt:null,startedAt:new Date().toISOString(),t0:performance.now(),scale:1,flags:{prompt:[],remind:[],offtask:[],plan:[],frustr:[]}};
+  buildPalette();
+  $("obs").querySelectorAll("button").forEach(b=>{b.querySelector("b").textContent="0";b.onclick=e=>{e.stopPropagation();if(!run||!run.drawing)return;const f=b.dataset.f;run.flags[f].push(now());b.querySelector("b").textContent=run.flags[f].length}});$("stage").hidden=false;
+  try{const st=$("stage");await (st.requestFullscreen?st.requestFullscreen():st.webkitRequestFullscreen&&st.webkitRequestFullscreen())}catch(e){}
+  try{await screen.orientation?.lock?.("landscape")}catch(e){}
+  try{run.lock=await navigator.wakeLock?.request("screen")}catch(e){}
+  await new Promise(res=>{const m=showMsg('<h2>🏠 ¡Vamos a dibujar!</h2><p>Dibuja una casa y las personas que viven en esa casa. Hazlo lo mejor que puedas.</p><p class="examiner">Examinador: lea la consigna una vez y pulse el botón. El tiempo empieza ahora.</p><button class="btn" id="goBtn" type="button" style="font-size:1.3rem;padding:18px 36px">Empezar</button>');$("goBtn").onclick=()=>{m.hidden=true;res()}});
+  fit();run.t0=performance.now();run.drawing=true;
+  run.tick=setInterval(()=>{const t=now();$("clock").textContent=Math.floor(t/60000)+":"+String(Math.floor(t/1000)%60).padStart(2,"0");if(t>=MAXMS)finishDrawing("tiempo")},500);
+}
+$("doneBtn").onclick=()=>finishDrawing("examinador");
+function finishDrawing(why){
+  if(!run||!run.drawing)return;run.drawing=false;clearInterval(run.tick);try{run.lock&&run.lock.release()}catch(e){}
+  const strokes=run.strokes.filter(s=>!s.undone&&s.p.length>=3).map(s=>({c:s.c,e:s.er,w:s.w,p:s.p}));
+  const meta=run.meta,endMs=now();
+  const doc={v:1,task:"dibuja-tu-casa",childId:meta.cid,dob:meta.dob,examiner:meta.examiner,tool:meta.tool,hand:meta.hand,setting:meta.setting,notes:meta.notes,
+    date:run.startedAt,ageMonths:ageMonths(meta.dob,run.startedAt),endedBy:why,auto:autoMetrics(strokes,run.firstAt,endMs,run.undos,run.flags),flags:run.flags,strokes:thin(strokes),
+    rubric:{},narrative:"",stage:null,scored:false};
+  $("stage").hidden=true;try{document.fullscreenElement&&document.exitFullscreen()}catch(e){}try{screen.orientation?.unlock?.()}catch(e){}
+  run=null;current=doc;currentId=null;saveCurrent().then(()=>showTab("score"));
+}
+
+/* ---------- métricas automáticas ---------- */
+function autoMetrics(st,firstAt,endMs,undos,flags){
+  const base=autoBase(st,firstAt,endMs,undos);flags=flags||{prompt:[],remind:[],offtask:[],plan:[],frustr:[]};
+  const fa=firstAt==null?Infinity:firstAt;
+  // garabateo: trazos largos con muchos cambios bruscos de dirección
+  let scrib=0;const ink=st.filter(s=>!s.e);
+  ink.forEach(s=>{const p=s.p;let L=0,rev=0;for(let i=6;i<p.length;i+=3){const ax=p[i-3]-p[i-6],ay=p[i-2]-p[i-5],bx=p[i]-p[i-3],by=p[i+1]-p[i-2];L+=Math.hypot(bx,by);const d=(ax*bx+ay*by)/((Math.hypot(ax,ay)*Math.hypot(bx,by))||1);if(d<-.5)rev++}if(L>60&&rev>=4)scrib++});
+  // añadidos tardíos: trazos tras una pausa >5 s en el último 40 % del tiempo; espontáneos si no hubo indicación en esa pausa
+  let lateSpont=0,latePrompted=0;const tStart=firstAt==null?0:firstAt+(endMs-firstAt)*.6;
+  for(let i=1;i<st.length;i++){const s0=st[i-1].p[st[i-1].p.length-1],s1=st[i].p[2];if(s1>=tStart&&s1-s0>5000){const prompted=flags.prompt.some(t=>t>=s0&&t<=s1)||flags.remind.some(t=>t>=s0&&t<=s1);if(prompted)latePrompted++;else lateSpont++}}
+  let pauses10=0;for(let i=1;i<st.length;i++){if(st[i].p[2]-st[i-1].p[st[i-1].p.length-1]>10000)pauses10++}
+  return Object.assign(base,{promptsBefore:flags.prompt.filter(t=>t<fa).length,prompts:flags.prompt.length,reminders:flags.remind.length,offtask:flags.offtask.length,pauses10,
+    planBefore:flags.plan.filter(t=>t<fa).length,planDuring:flags.plan.filter(t=>t>=fa).length,frustr:flags.frustr.length,
+    scribPct:ink.length?Math.round(scrib/ink.length*100)/100:0,lateSpont,latePrompted});
+}
+function autoBase(st,firstAt,endMs,undos){
+  const ink=st.filter(s=>!s.e);let minx=W,miny=H,maxx=0,maxy=0,len=[];
+  ink.forEach(s=>{let L=0;for(let i=0;i<s.p.length;i+=3){const x=s.p[i],y=s.p[i+1];if(x<minx)minx=x;if(y<miny)miny=y;if(x>maxx)maxx=x;if(y>maxy)maxy=y;if(i)L+=Math.hypot(x-s.p[i-3],y-s.p[i-2])}len.push(L)});
+  let pauses=0,longest=0;for(let i=1;i<st.length;i++){const gap=st[i].p[2]-st[i-1].p[st[i-1].p.length-1];if(gap>PAUSE)pauses++;if(gap>longest)longest=gap}
+  const third=Math.max(1,Math.floor(len.length/3)),m=a=>a.length?a.reduce((x,y)=>x+y,0)/a.length:0;
+  const early=m(len.slice(0,third)),late=m(len.slice(-third));
+  const area=ink.length?(maxx-minx)*(maxy-miny)/(W*H):0;
+  const cx=ink.length?((minx+maxx)/2-W/2)/(W/2):0,cy=ink.length?((miny+maxy)/2-H/2)/(H/2):0;
+  return {latencyMs:firstAt,durationMs:endMs,drawMs:firstAt==null?0:endMs-firstAt,strokes:ink.length,erasures:st.length-ink.length,undos,
+    inkLen:Math.round(len.reduce((a,b)=>a+b,0)),pauses,longestPauseMs:longest,colors:new Set(ink.map(s=>s.c)).size,
+    globalFirst:late?Math.round(early/late*100)/100:null,shortPct:len.length?len.filter(l=>l<15).length/len.length:0,
+    area:Math.round(area*100)/100,offCenter:Math.round(Math.hypot(cx,cy)*100)/100};
+}
+function thin(st){let total=0;const out=st.map(s=>{total+=s.p.length;return s});if(total<=60000)return out;const k=Math.ceil(total/60000);
+  return out.map(s=>{const p=[];for(let i=0;i<s.p.length;i+=3*k)p.push(s.p[i],s.p[i+1],s.p[i+2]);const n=s.p.length;if(p[p.length-3]!==s.p[n-3])p.push(s.p[n-3],s.p[n-2],s.p[n-1]);return Object.assign({},s,{p})})}
+function suggestAuto(a){// sugerencias a partir del proceso, solo para ítems de planificación
+  const s={};s.p1=a.globalFirst==null?null:a.globalFirst>=1.4?2:a.globalFirst>=.9?1:0;
+  s.p2=a.strokes===0?0:a.area>=.18&&a.area<=.9&&a.offCenter<=.5?2:a.area>=.06?1:0;
+  if(a.prompts==null)return s; // sesiones antiguas sin registro del examinador
+  const lat=a.latencyMs==null?Infinity:a.latencyMs;
+  s.r1=a.promptsBefore>=2||lat>60000?0:a.promptsBefore===1||lat>20000?1:2;
+  s.r2=a.scribPct>.25?0:a.scribPct>.1?1:2;
+  const dis=a.offtask+a.pauses10;s.r3=a.drawMs<30000||dis>=3?0:dis>=1?1:2;
+  s.r4=a.frustr>=2?0:a.frustr===1?1:2;
+  s.m1=a.reminders>=2?0:a.reminders===1?1:2;
+  s.m2=(a.erasures+a.undos)>0||a.lateSpont>=1?2:a.latePrompted>=1?1:0;
+  s.m4=a.planBefore>0?2:a.planDuring>0?1:0;
+  return s}
+const PROCESS=new Set(["p1","p2","r1","r2","r3","r4","m1","m2","m4"]);
+
+/* ---------- SVG del dibujo ---------- */
+function drawingSvg(doc,upto){const parts=[];
+  (doc.strokes||[]).forEach((s,i)=>{if(upto!=null&&i>=upto)return;const p=s.p;if(p.length===3){parts.push('<circle cx="'+p[0]+'" cy="'+p[1]+'" r="'+(s.e?18:(s.w||8)/2)+'" fill="'+(s.e?"#fffdf8":esc(s.c))+'"/>');return}
+    let d="M"+p[0]+" "+p[1];for(let k=3;k<p.length;k+=3)d+="L"+p[k]+" "+p[k+1];
+    parts.push('<path d="'+d+'" fill="none" stroke="'+(s.e?"#fffdf8":esc(s.c))+'" stroke-width="'+(s.e?36:(s.w||8))+'" stroke-linecap="round" stroke-linejoin="round"/>')});
+  return '<svg viewBox="0 0 '+W+' '+H+'" role="img" aria-label="Dibujo de '+esc(doc.childId)+'"><rect width="'+W+'" height="'+H+'" fill="#fffdf8"/>'+parts.join("")+'</svg>'}
+function pngBlob(doc){return new Promise(res=>{const c=document.createElement("canvas");c.width=W;c.height=H;const x=c.getContext("2d");x.fillStyle="#fffdf8";x.fillRect(0,0,W,H);
+  const ink=document.createElement("canvas");ink.width=W;ink.height=H;const ix=ink.getContext("2d");(doc.strokes||[]).forEach(s=>drawStroke(ix,{c:s.c,er:s.e,w:s.w,p:s.p},1));x.drawImage(ink,0,0);c.toBlob(b=>res(b),"image/png")})}
+
+/* ---------- puntuación ---------- */
+const SCORED=["plan","org","reg","mon","mot"],NITEMS=SCORED.reduce((a,k)=>a+RUBRIC[k].items.length,0);
+function totals(doc){const r=doc.rubric||{},sum=k=>RUBRIC[k].items.reduce((a,i)=>a+(r[i.id]==null?0:+r[i.id]),0);
+  const P=sum("plan"),O=sum("org"),R=sum("reg"),M=sum("mon"),K=sum("mot");
+  const Hh=RUBRIC.house.checks.filter(([id])=>r[id]).length,Fp=RUBRIC.person.checks.filter(([id])=>r[id]).length;
+  const answered=SCORED.reduce((a,k)=>a+RUBRIC[k].items.filter(i=>r[i.id]!=null).length,0);
+  return {P,O,R,M,K,EF:P+O+R+M,H:Hh,F:Fp,D:Hh+Fp,total:P+O+R+M+K+Hh+Fp,max:54,people:r.people==null?null:+r.people,answered,complete:answered===NITEMS};}
+let current=null,currentId=null,aiSugg=null;
+function renderScore(){
+  const body=$("scoreBody");
+  if(!current){body.innerHTML='<div class="empty panel"><b>No hay un dibujo abierto.</b><br>Aplique una sesión en «Aplicar» o abra un dibujo guardado desde «Progreso» para puntuarlo.</div>';return}
+  const d=current,a=d.auto,r=d.rubric,sug=suggestAuto(a),T=totals(d);
+  const seg=(id,ai)=>'<div class="seg" role="group">'+[0,1,2].map(v=>'<button type="button" data-id="'+id+'" data-v="'+v+'" class="'+(r[id]===v?"on ":"")+(ai===v?"ai":"")+'">'+v+'</button>').join("")+'</div>';
+  const aiv=id=>PROCESS.has(id)&&sug[id]!=null?sug[id]:aiSugg&&aiSugg[id]!=null?aiSugg[id]:(id in sug?sug[id]:null);
+  const items=sec=>RUBRIC[sec].items.map(it=>'<div class="item"><p><b>'+it.t+'</b></p>'+seg(it.id,aiv(it.id))+'<div class="hint">'+it.d+'</div></div>').join("");
+  const checks=sec=>'<div class="checks">'+RUBRIC[sec].checks.map(([id,l])=>'<label class="'+(aiSugg&&aiSugg[id]?"ai":"")+'"><input type="checkbox" data-chk="'+id+'"'+(r[id]?" checked":"")+'> '+l+'</label>').join("")+'</div>';
+  body.innerHTML='<div class="scorewrap"><div class="panel"><h2>'+esc(d.childId)+' · '+esc(fdate(d.date))+'</h2><p class="note" style="margin-top:-6px">'+esc(fmtAgeLong(d.ageMonths))+' · '+esc(d.tool||"")+' · '+esc(d.hand||"")+'</p>'+
+    '<div class="drawbox" id="drawbox">'+drawingSvg(d)+'</div><div class="btns"><button type="button" class="btn alt" id="replay">▶ Ver cómo lo dibujó</button><button type="button" class="btn alt" id="aiBtn" hidden>✨ Sugerir puntuación con Claude</button></div><div class="aibox" id="aiBox" hidden></div>'+
+    '<h3>Proceso (registro automático)</h3><div class="metrics">'+
+     met(fmtSec(a.latencyMs),"Latencia hasta el primer trazo")+met(fmtSec(a.drawMs),"Tiempo dibujando")+met(a.strokes,"Trazos")+met(a.pauses,"Pausas de más de 3 s")+
+     met(a.globalFirst==null?"—":a.globalFirst+"×","Trazos iniciales vs. finales (>1,4 = global→detalle)")+met(Math.round(a.area*100)+" %","Área de la hoja ocupada")+met(a.erasures+a.undos,"Correcciones (goma + deshacer)")+met(a.colors,"Colores usados")+
+     (a.prompts!=null?met(a.prompts+" / "+a.reminders,"Indicaciones / recordatorios")+met(a.offtask+" / "+a.pauses10,"Distracciones / pausas >10 s")+met(Math.round(a.scribPct*100)+" %","Trazos de garabateo")+met(a.lateSpont+" / "+a.latePrompted,"Añadidos tardíos: propios / tras indicación")+met(a.planBefore?"antes":a.planDuring?"durante":"no","Verbalizó su plan")+met(a.frustr,"Frustraciones"):"")+
+    '</div><p class="note">Terminó por: '+(d.endedBy==="tiempo"?"tiempo máximo (10 min)":"aviso del examinador")+'.</p></div>'+
+    '<div class="panel"><h2>Rúbrica</h2><p class="note" style="margin-top:-6px">Las sugerencias aparecen subrayadas en '+'<span style="color:var(--accent);font-weight:700">color</span>'+'. Toque el valor que usted decida.</p>'+
+    '<div class="totals" id="totbox">'+totHtml(T)+'</div>'+
+    '<div class="row"><div><label for="stageSel">Etapa del dibujo</label><select id="stageSel"><option value="">— elegir —</option>'+STAGES.map((s,i)=>'<option value="'+i+'"'+(d.stage===i?" selected":"")+'>'+s+' ('+STAGE_AGE[i]+')</option>').join("")+'</select></div><div><label for="people">Personas dibujadas</label><input id="people" type="number" min="0" max="20" inputmode="numeric" value="'+(r.people==null?"":esc(r.people))+'"></div></div>'+
+    '<div class="sec"><h3>Planificación</h3>'+items("plan")+'</div><div class="sec org"><h3>Organización</h3>'+items("org")+'</div>'+
+    '<div class="sec" style="border-color:var(--ok)"><h3>Autorregulación</h3>'+items("reg")+'</div><div class="sec" style="border-color:var(--accent)"><h3>Monitoreo y flexibilidad</h3>'+items("mon")+'</div>'+
+    '<div class="sec" style="border-color:var(--muted)"><h3>Control grafomotor</h3>'+items("mot")+'<p class="note">Ayuda a separar las dificultades motoras de las ejecutivas al leer Organización.</p></div>'+
+    '<div class="sec det"><h3>Detalles de la casa (0–8)</h3>'+checks("house")+'<h3>Detalles de la figura humana (0–12)</h3>'+checks("person")+'</div>'+
+    '<h3>Relato del niño</h3><textarea id="narr" rows="3" placeholder="¿Quiénes son? ¿Qué está pasando? (palabras del niño)">'+esc(d.narrative||"")+'</textarea>'+
+    '<div class="btns"><button type="button" class="btn" id="saveScore">Guardar puntuación</button><button type="button" class="btn alt" id="toReport">Ver informe</button></div><div class="msg" id="scoreMsg"></div></div></div>';
+  body.querySelectorAll(".seg button").forEach(b=>b.onclick=()=>{r[b.dataset.id]=+b.dataset.v;b.parentNode.querySelectorAll("button").forEach(x=>x.classList.toggle("on",x===b));upd()});
+  body.querySelectorAll("[data-chk]").forEach(c=>c.onchange=()=>{r[c.dataset.chk]=c.checked?1:0;upd()});
+  $("people").oninput=()=>{r.people=$("people").value===""?null:+$("people").value};
+  $("stageSel").onchange=()=>{d.stage=$("stageSel").value===""?null:+$("stageSel").value};
+  $("narr").oninput=()=>{d.narrative=$("narr").value};
+  $("replay").onclick=replay;
+  $("saveScore").onclick=async()=>{d.scored=totals(d).complete;const ok=await saveCurrent();$("scoreMsg").textContent=ok?(d.scored?"Puntuación guardada.":"Guardado. Faltan ítems de la rúbrica por puntuar."):"No se pudo guardar en el registro compartido (se reintentará el envío automáticamente).";$("scoreMsg").className="msg"+(ok?"":" err")};
+  $("toReport").onclick=()=>{selected={id:d.childId,date:d.date};showTab("prog")};
+  function upd(){$("totbox").innerHTML=totHtml(totals(d))}
+  samP.then(s=>{if(s&&$("aiBtn")){$("aiBtn").hidden=false;$("aiBtn").onclick=()=>askClaude(s)}});
+}
+const totHtml=T=>[["P",8,"Planificación"],["O",8,"Organización"],["R",8,"Autorregulación"],["M",8,"Monitoreo y flex."],["K",2,"Control motor"],["D",20,"Detalles"],["EF",32,"Índice ejecutivo"],["total",54,"Total"]].map(([k,m,l])=>'<div class="tot"><b>'+T[k]+'/'+m+'</b><span>'+l+'</span></div>').join("");
+const met=(v,l)=>'<div class="metric"><b>'+esc(v)+'</b><span>'+l+'</span></div>';
+const fmtSec=ms=>ms==null?"—":(Math.round(ms/100)/10)+" s";
+let replayTimer=null;
+function replay(){const d=current,box=$("drawbox");clearInterval(replayTimer);let i=0;const n=(d.strokes||[]).length;if(!n)return;const step=Math.max(1,Math.round(n/80));
+  replayTimer=setInterval(()=>{i=Math.min(n,i+step);box.innerHTML=drawingSvg(d,i);if(i>=n)clearInterval(replayTimer)},60)}
+
+/* ---------- sugerencia con Claude ---------- */
+const samP=(window.claude&&window.claude.use?window.claude.use("sample"):Promise.resolve(null)).then(async s=>{if(!s)return null;try{const l=await s.limits();return l&&l.images?s:null}catch(e){return null}}).catch(()=>null);
+async function askClaude(sample){
+  const box=$("aiBox"),btn=$("aiBtn");box.hidden=false;box.textContent="Analizando el dibujo… (puede tardar hasta un minuto)";btn.disabled=true;
+  try{
+    const img=await pngBlob(current);
+    const ids=["plan","org","mon","mot","reg"].flatMap(k=>RUBRIC[k].items).filter(i=>!PROCESS.has(i.id)||i.id==="r2").map(i=>i.id+": "+i.t+" — "+i.d).join("\n");
+    const ch=[...RUBRIC.house.checks,...RUBRIC.person.checks].map(([id,l])=>id+": "+l).join("\n");
+    const prompt="Eres un evaluador de dibujo infantil. La imagen es el dibujo de un niño de "+fmtAgeLong(current.ageMonths)+" con la consigna «dibuja una casa y las personas que viven en esa casa». Datos del proceso: latencia "+fmtSec(current.auto.latencyMs)+", "+current.auto.strokes+" trazos, "+current.auto.pauses+" pausas >3 s, razón trazos iniciales/finales "+current.auto.globalFirst+".\n\nPuntúa con esta rúbrica (0, 1 o 2):\n"+ids+"\n\nMarca 1 si el elemento está presente y reconocible, 0 si no:\n"+ch+"\n\nEtapa (0 Garabato sin control, 1 Garabato controlado/con nombre, 2 Renacuajo, 3 Preesquemático, 4 Esquemático). people = número de personas reconocibles.\nNo hagas interpretaciones emocionales ni proyectivas. Sé conservador: si no es reconocible, puntúa bajo.\nResponde SOLO con JSON: {\"p1\":n,...,\"o4\":n,\"h_walls\":0|1,...,\"f_clothes\":0|1,\"stage\":n,\"people\":n,\"comment\":\"una o dos frases en español sobre lo que se ve\"}";
+    const res=await sample.json(prompt,{images:[img],modelTier:"default"});
+    const ok={};SCORED.flatMap(k=>RUBRIC[k].items).forEach(i=>{const v=+res[i.id];if(v===0||v===1||v===2)ok[i.id]=v});
+    [...RUBRIC.house.checks,...RUBRIC.person.checks].forEach(([id])=>{if(res[id]===1||res[id]===0)ok[id]=res[id]});
+    aiSugg=ok;current.ai={sugg:ok,stage:Number.isInteger(res.stage)?res.stage:null,people:Number.isInteger(res.people)?res.people:null,comment:String(res.comment||"").slice(0,400),at:new Date().toISOString()};
+    renderScore();const b=$("aiBox");b.hidden=false;b.innerHTML='<b>Sugerencia de Claude</b> (revise y decida usted): '+esc(current.ai.comment)+(current.ai.stage!=null?' · Etapa sugerida: '+esc(STAGES[current.ai.stage]||""):'')+(current.ai.people!=null?' · Personas: '+current.ai.people:'')+' <button type="button" class="btn alt" id="applyAi" style="min-height:36px;padding:6px 12px;margin-left:6px">Aplicar todas las sugerencias</button>';
+    $("applyAi").onclick=()=>{const auto=suggestAuto(current.auto);Object.assign(current.rubric,aiSugg);Object.keys(auto).forEach(k=>{if(PROCESS.has(k)&&auto[k]!=null)current.rubric[k]=auto[k]});if(current.ai.stage!=null)current.stage=current.ai.stage;if(current.ai.people!=null)current.rubric.people=current.ai.people;renderScore();$("scoreMsg").textContent="Sugerencias aplicadas. Revise cada ítem y pulse «Guardar puntuación»."};
+  }catch(e){const b=$("aiBox");b.hidden=false;b.textContent=e&&e.code==="not_granted"?"No se permitió el acceso a Claude. Puede puntuar manualmente.":e&&e.code==="rate_limited"?"Demasiadas solicitudes; espere un momento e inténtelo de nuevo.":"No se pudo obtener una sugerencia. Puede puntuar manualmente.";$("aiBtn")&&($("aiBtn").disabled=false)}
+}
+
+/* ---------- datos ---------- */
+let sessions=[],localOnly=[],loaded=false,loadErr=null,selected=null,dbRef=null;
+const dbP=(window.claude&&window.claude.use?window.claude.use("db"):Promise.resolve(null)).catch(()=>null);
+dbP.then(db=>{dbRef=db;
+  if(!db){loaded=true;loadErr="";render();return}
+  const to=setTimeout(()=>{if(!loaded){loadErr="Las sesiones guardadas están tardando en cargar.";render()}},10000);
+  db.collection("sessions").orderBy("date","asc").onSnapshot(snap=>{clearTimeout(to);loaded=true;loadErr=null;sessions=snap.docs.map(x=>Object.assign({},x.data(),{_id:x.id}));render()},()=>{clearTimeout(to);loaded=true;loadErr="No se pudieron cargar las sesiones guardadas.";render()});
+});
+async function saveCurrent(){const d=Object.assign({},current);delete d._id;
+  try{const db=await dbP;if(!db)throw 0;if(!currentId){const ref=db.collection("sessions").doc();currentId=ref.id;await ref.set(d)}else await db.collection("sessions").doc(currentId).set(d);return true}
+  catch(e){if(!localOnly.includes(current))localOnly.push(current);return false}}
+const all=()=>sessions.concat(localOnly);
+
+/* ---------- informe ---------- */
+function reportText(s,prev){
+  const a=s.auto,T=totals(s),r=s.rubric||{},o=[];
+  const hl=RUBRIC.house.checks.filter(([id])=>r[id]).map(([,l])=>l.toLowerCase()),fl=RUBRIC.person.checks.filter(([id])=>r[id]).map(([,l])=>l.toLowerCase());
+  o.push('<div class="meta">'+esc(s.childId)+' · '+esc(fdate(s.date))+' · '+esc(fmtAgeLong(s.ageMonths))+' · '+esc(s.tool||"")+' · mano '+esc((s.hand||"").toLowerCase())+(s.examiner?' · examinador '+esc(s.examiner):'')+'</div>');
+  if(!T.complete)o.push('<p class="note"><b>Puntuación incompleta</b>: faltan '+(NITEMS-T.answered)+' ítems de la rúbrica. El informe se completará al puntuarlos en «Puntuar».</p>');
+  o.push('<h3>Resumen general</h3><p>'+esc(s.childId)+' obtuvo <b>'+T.total+' de 54 puntos</b> y un <b>índice ejecutivo de '+T.EF+' de 32</b>: planificación '+T.P+'/8, organización '+T.O+'/8, autorregulación '+T.R+'/8 y monitoreo y flexibilidad '+T.M+'/8. Detalles '+T.D+'/20 y control del trazo '+T.K+'/2. '+(s.stage!=null?'Su dibujo corresponde a la etapa <b>'+STAGES[s.stage].toLowerCase()+'</b>, habitual hacia los '+STAGE_AGE[s.stage].replace("≈","")+'. ':'')+(T.people!=null?'Dibujó '+T.people+' '+(T.people===1?'persona':'personas')+'.':'')+'</p>');
+  o.push('<h3>Planificación</h3><p>Tardó '+fmtSec(a.latencyMs)+' en hacer el primer trazo y dibujó durante '+fmtSec(a.drawMs)+', con '+a.pauses+' pausas de más de 3 segundos. '+(a.globalFirst==null?'':a.globalFirst>=1.4?'Empezó con trazos largos (las formas grandes) y terminó con trazos cortos (detalles), una secuencia de global a detalle que indica un plan previo. ':a.globalFirst>=.9?'Alternó formas grandes y detalles sin una secuencia clara. ':'Empezó por trazos cortos o detalles antes de las formas grandes, lo que sugiere menos planificación previa. ')+'El dibujo ocupa el '+Math.round(a.area*100)+' % de la hoja'+(a.offCenter>.5?' y está desplazado hacia un borde':'')+'. '+rtxt(r.p1,["No mostró un orden reconocible","Mostró un orden parcial","Siguió un orden claro"])+' y '+rtxt(r.p3,["no completó la consigna","completó solo parte de la consigna","completó la consigna (casa y personas)"],true)+'.'+(r.p4!=null?' '+["Abandonó la tarea pronto.","Terminó con apoyo del examinador.","Trabajó de forma sostenida hasta terminar."][r.p4]:'')+'</p>');
+  o.push('<h3>Organización</h3><p>'+(r.o1!=null?["Las partes de la casa aparecen sueltas.","Algunas partes de la casa están unidas.","La casa está bien integrada: techo sobre paredes y aberturas dentro."][r.o1]+' ':'')+(r.o2!=null?["La figura humana no tiene partes integradas.","La figura humana es de tipo renacuajo (extremidades desde la cabeza).","La figura humana tiene cabeza, tronco y extremidades en su lugar."][r.o2]+' ':'')+(r.o3!=null?["No hay relación de tamaños entre elementos.","Hay algunas desproporciones notables.","Los tamaños de casa y personas son coherentes."][r.o3]+' ':'')+(r.o4!=null?["Los elementos están dispersos o superpuestos.","Los elementos están juntos, sin una línea de base común.","La escena está ordenada sobre un suelo o línea común."][r.o4]:'')+' Hizo '+(a.erasures+a.undos)+' correcciones.</p>');
+  const L=(v,arr)=>v==null?"":arr[v]+" ";
+  o.push('<h3>Autorregulación</h3><p>'+L(r.r1,["Le costó iniciar la tarea y necesitó varias indicaciones.","Inició con algo de demora o con una indicación.","Inició la tarea por sí solo."])+L(r.r2,["Hubo garabateo o relleno frecuente que tapó partes del dibujo, señal de dificultad para frenar el impulso.","Hubo algún garabateo ocasional.","Sus trazos fueron controlados y con intención."])+L(r.r3,["Se desconectó de la tarea varias veces.","Se distrajo una o dos veces.","Mantuvo la atención durante todo el dibujo."])+L(r.r4,["Se frustró varias veces o abandonó tras equivocarse.","Se frustró una vez pero lo superó.","Toleró los errores con calma."])+(a.prompts!=null?'(Registro: '+a.prompts+' indicaciones, '+a.offtask+' distracciones, '+a.pauses10+' pausas de más de 10 s, '+Math.round(a.scribPct*100)+' % de trazos de garabateo.)':'')+'</p>');
+  o.push('<h3>Monitoreo y flexibilidad</h3><p>'+L(r.m1,["Olvidó una parte de la consigna incluso después de recordársela.","Necesitó que se le recordara la consigna.","Recordó la consigna completa sin ayuda."])+L(r.m2,["No revisó ni corrigió su dibujo.","Completó o corrigió solo después de una indicación.","Revisó y completó su dibujo por iniciativa propia."])+L(r.m3,["Repitió figuras idénticas o se bloqueó tras un error.","Mostró alguna variación entre las personas.","Diferenció claramente a cada persona y se adaptó a los errores."])+L(r.m4,["No verbalizó lo que iba a dibujar.","Comentó lo que hacía mientras dibujaba.","Anunció su plan antes de empezar."])+(r.k1!=null?'Control del trazo: '+["bajo (formas abiertas o líneas inestables); tenga esto en cuenta al leer Organización.","parcial.","bueno (formas cerradas y uniones precisas)."][r.k1]:'')+'</p>');
+  o.push('<h3>Detalles</h3><p>En la casa incluyó '+T.H+' de 8 detalles'+(hl.length?': '+esc(hl.join(", ")):'')+'. En la figura humana más completa incluyó '+T.F+' de 12'+(fl.length?': '+esc(fl.join(", ")):'')+'. Usó '+a.colors+' '+(a.colors===1?'color':'colores')+'.</p>');
+  if(s.narrative)o.push('<h3>Relato del niño</h3><p>«'+esc(s.narrative)+'»</p>');
+  if(prev){const P=totals(prev);o.push('<h3>Comparación con la sesión anterior</h3><p>Respecto al '+esc(fdate(prev.date))+' ('+esc(fmtAgeLong(prev.ageMonths))+'): total '+P.total+' → '+T.total+', planificación '+P.P+' → '+T.P+', organización '+P.O+' → '+T.O+', detalles '+P.D+' → '+T.D+(prev.stage!=null&&s.stage!=null?', etapa «'+STAGES[prev.stage].toLowerCase()+'» → «'+STAGES[s.stage].toLowerCase()+'»':'')+'.</p>')}
+  if(s.notes)o.push('<h3>Observaciones del examinador</h3><p>'+esc(s.notes)+'</p>');
+  o.push('<p class="note">Rúbrica de desarrollo del dibujo orientada a funciones ejecutivas (adaptada de criterios de Goodenough-Harris y Koppitz para detalles de la figura humana). Sin normas propias por edad todavía. No es una prueba proyectiva y no constituye un diagnóstico.</p>');
+  return o.join("");
+}
+function rtxt(v,arr,lower){return v==null?(lower?"la consigna no se ha puntuado":"La secuencia no se ha puntuado"):arr[v]}
+
+/* ---------- progreso ---------- */
+function render(){
+  if($("viewProg").hidden&&loaded)return;
+  const body=$("progBody"),list=all(),sel=$("pickChild");
+  const ids=[...new Set(list.map(s=>s.childId))].sort(),prevSel=sel.value;
+  sel.innerHTML=ids.map(i=>'<option>'+esc(i)+'</option>').join("");
+  if(selected&&ids.includes(selected.id))sel.value=selected.id;else if(ids.includes(prevSel))sel.value=prevSel;
+  if(!loaded){body.innerHTML='<div class="empty panel">Cargando sesiones guardadas…</div>';return}
+  if(!ids.length){body.innerHTML='<div class="empty panel"><b>Aún no hay dibujos.</b><br>'+(loadErr?esc(loadErr)+'<br>':'')+'Aplique una sesión desde «Aplicar». Aquí verá la galería de dibujos de cada niño a lo largo de los años, con su informe y su evolución.</div>';return}
+  const ss=list.filter(s=>s.childId===sel.value).sort((a,b)=>a.date<b.date?-1:1);
+  let idx=selected?ss.findIndex(s=>s.date===selected.date):-1;if(idx<0)idx=ss.length-1;
+  const cur=ss[idx];
+  body.innerHTML=(loadErr?'<p class="msg err">'+esc(loadErr)+'</p>':'')+
+    '<div class="gallery">'+ss.map((s,i)=>'<button type="button" class="thumb'+(i===idx?' sel':'')+'" data-i="'+i+'">'+drawingSvg(s)+'<span>'+esc(new Date(s.date).toLocaleDateString("es"))+' · '+fmtAge(s.ageMonths)+' · '+(totals(s).complete?totals(s).total+'/54':'<b>sin puntuar</b>')+'</span></button>').join("")+'</div>'+
+    '<div class="panel" style="margin-bottom:16px"><h2>Informe del dibujo</h2><div class="report" id="rep">'+reportText(cur,idx>0?ss[idx-1]:null)+'</div><div class="btns"><button class="btn" type="button" id="editScore">Puntuar / editar</button><button class="btn alt" type="button" id="copyRep">Copiar informe</button><button class="btn alt" type="button" id="csvCur">Descargar CSV</button></div><div class="msg" id="repMsg"></div></div>'+
+    '<div class="charts"><div class="panel chart"><h2>Puntuaciones a lo largo de los años</h2>'+lineChart(ss,[["P","Planificación","var(--plan)"],["O","Organización","var(--org)"],["R","Autorregulación","var(--ok)"],["M","Monitoreo y flex.","var(--accent)"]],8)+'</div><div class="panel chart"><h2>Índice ejecutivo y detalles</h2>'+lineChart(ss,[["EF","Índice ejecutivo (0–32)","var(--fg)"],["D","Detalles (0–20)","var(--det)"]],32)+'</div>'+
+    '<div class="panel chart"><h2>Proceso: latencia y pausas</h2>'+lineChart(ss,[["lat","Latencia (s)","var(--accent)"],["pau","Pausas > 3 s","var(--muted)"]],null)+'</div></div>';
+  body.querySelectorAll(".thumb").forEach(b=>b.onclick=()=>{selected={id:sel.value,date:ss[+b.dataset.i].date};render()});
+  $("editScore").onclick=()=>{current=cur;currentId=cur._id||null;aiSugg=cur.ai?cur.ai.sugg:null;showTab("score")};
+  $("csvCur").onclick=()=>saveCsv([cur],"dibujo_"+cur.childId+"_"+cur.date.slice(0,10)+".csv");
+  $("copyRep").onclick=()=>{const el=$("rep");navigator.clipboard.writeText(el.innerText).then(()=>{$("repMsg").textContent="Informe copiado."},()=>{const r=document.createRange();r.selectNodeContents(el);const s=getSelection();s.removeAllRanges();s.addRange(r);$("repMsg").textContent="Texto seleccionado; cópielo con el menú del dispositivo."})};
+}
+function val(s,k){const T=totals(s);if(k==="lat")return s.auto.latencyMs==null?null:s.auto.latencyMs/1000;if(k==="pau")return s.auto.pauses;return T.complete?T[k]:null}
+function lineChart(ss,series,yMax){
+  const Wc=460,Hc=220,L=36,R=12,T=12,B=34,byAge=$("metric").value==="age";
+  const xs=ss.map((s,i)=>byAge&&s.ageMonths!=null?s.ageMonths:(byAge?i:new Date(s.date).getTime()));
+  let x0=Math.min(...xs),x1=Math.max(...xs);if(x0===x1){x0-=1;x1+=1}
+  let ys=[];series.forEach(([k])=>ss.forEach(s=>{const v=val(s,k);if(v!=null)ys.push(v)}));
+  const y1=yMax||Math.max(5,Math.ceil(Math.max(0,...ys)/5)*5);
+  const X=x=>L+(x-x0)/(x1-x0)*(Wc-L-R),Y=y=>T+(1-y/y1)*(Hc-T-B);
+  let g="";for(let i=0;i<=4;i++){const v=y1*i/4;g+='<line x1="'+L+'" x2="'+(Wc-R)+'" y1="'+Y(v)+'" y2="'+Y(v)+'" stroke="var(--line)"/><text x="'+(L-6)+'" y="'+(Y(v)+4)+'" text-anchor="end">'+Math.round(v)+'</text>'}
+  const ticks=ss.length<=6?ss.map((s,i)=>i):[0,Math.floor((ss.length-1)/2),ss.length-1];
+  ticks.forEach(i=>{const s=ss[i];g+='<text x="'+X(xs[i])+'" y="'+(Hc-12)+'" text-anchor="middle">'+esc(byAge?fmtAge(s.ageMonths):new Date(s.date).toLocaleDateString("es",{month:"short",year:"2-digit"}))+'</text>'});
+  series.forEach(([k,,c])=>{const p=ss.map((s,i)=>[X(xs[i]),val(s,k)]).filter(q=>q[1]!=null).map(q=>[q[0],Y(q[1])]);if(p.length>1)g+='<polyline fill="none" stroke="'+c+'" stroke-width="2.5" points="'+p.map(q=>q.join(",")).join(" ")+'"/>';p.forEach((q,i)=>g+='<circle cx="'+q[0]+'" cy="'+q[1]+'" r="'+(i===p.length-1?5:3.5)+'" fill="'+c+'" stroke="var(--surface)" stroke-width="1.5"/>')});
+  return '<svg viewBox="0 0 '+Wc+' '+Hc+'" role="img">'+g+'</svg><div class="legend">'+series.map(([,l,c])=>'<span><i style="background:'+c+'"></i>'+l+'</span>').join("")+'</div>';
+}
+$("pickChild").onchange=()=>{selected=null;render()};$("metric").onchange=render;
+
+/* ---------- CSV (una fila por sesión) ---------- */
+function csvRow(s){const T=totals(s),a=s.auto,r=s.rubric||{};return [s.childId,s.dob,s.date,s.ageMonths,s.tool,s.hand,s.examiner,a.latencyMs,a.drawMs,a.strokes,a.pauses,a.longestPauseMs,a.globalFirst,a.area,a.offCenter,a.erasures,a.undos,a.colors,a.prompts,a.reminders,a.offtask,a.pauses10,a.planBefore,a.planDuring,a.frustr,a.scribPct,a.lateSpont,a.latePrompted,
+  ...SCORED.flatMap(k=>RUBRIC[k].items).map(i=>r[i.id]),...RUBRIC.house.checks.map(([id])=>r[id]?1:0),...RUBRIC.person.checks.map(([id])=>r[id]?1:0),T.people,s.stage==null?"":STAGES[s.stage],T.P,T.O,T.R,T.M,T.K,T.EF,T.D,T.total,s.narrative||""]}
+const COLS=["participant_id","date_of_birth","session_date","age_months","tool","hand","examiner","latency_ms","draw_ms","strokes","pauses_gt3s","longest_pause_ms","early_late_stroke_ratio","area_fraction","off_center","erasures","undos","colors","prompts","reminders","off_task","pauses_gt10s","plan_said_before","plan_said_during","frustrations","scribble_fraction","late_additions_spontaneous","late_additions_prompted",
+  ...SCORED.flatMap(k=>RUBRIC[k].items).map(i=>i.id),...RUBRIC.house.checks.map(([id])=>id),...RUBRIC.person.checks.map(([id])=>id),"people","stage","planning_0_8","organization_0_8","self_regulation_0_8","monitoring_flexibility_0_8","motor_0_2","ef_index_0_32","details_0_20","total_0_54","narrative"];
+const q=v=>{v=v==null?"":String(v);return /[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};
+async function saveCsv(list,name){const text=[COLS].concat(list.map(csvRow)).map(r=>r.map(q).join(",")).join("\n");
+  try{const d=await window.claude.use("downloads");if(!d)throw 0;await d.save({filename:name,data:new Blob([text],{type:"text/csv"})})}
+  catch(e){const ta=document.createElement("textarea");ta.rows=6;ta.value=text;ta.readOnly=true;$("progBody").prepend(ta);ta.select()}}
+$("exportAll").onclick=()=>{const l=all();if(l.length)saveCsv(l,"dibujos_todas_las_sesiones.csv")};
+
+/* ---------- utilidades ---------- */
+function ageMonths(dob,at){if(!dob)return null;const b=new Date(dob+"T00:00:00"),d=new Date(at);let m=(d.getFullYear()-b.getFullYear())*12+(d.getMonth()-b.getMonth());if(d.getDate()<b.getDate())m--;return m}
+const fmtAge=m=>m==null?"—":Math.floor(m/12)+" a "+(m%12)+" m";
+const fmtAgeLong=m=>m==null?"edad no registrada":Math.floor(m/12)+" años y "+(m%12)+" meses";
+const fdate=d=>new Date(d).toLocaleDateString("es",{day:"numeric",month:"long",year:"numeric"});
+
+$("setup").addEventListener("submit",e=>{e.preventDefault();
+  const meta={cid:$("cid").value.trim(),dob:$("dob").value,examiner:$("examiner").value.trim(),tool:$("tool").value,hand:$("hand").value,setting:$("setting").value,notes:$("notes").value.trim()};
+  if(!meta.cid||!meta.dob){$("setupMsg").textContent="Escriba el ID del niño y su fecha de nacimiento.";$("setupMsg").className="msg err";return}
+  const age=ageMonths(meta.dob,new Date().toISOString());
+  $("setupMsg").className="msg";$("setupMsg").textContent=age!=null&&(age<24||age>=84)?"Aviso: el niño tiene "+fmtAgeLong(age)+", fuera del rango de 2 a 6 años.":"";
+  aiSugg=null;startSession(meta);
+});
+function showTab(w){[["run","tabRun","viewRun"],["score","tabScore","viewScore"],["prog","tabProg","viewProg"]].forEach(([k,t,v])=>{$(t).setAttribute("aria-selected",k===w);$(v).hidden=k!==w});
+  if(w==="score")renderScore();if(w==="prog")render();try{history.replaceState(null,"","#"+({run:"aplicar",score:"puntuar",prog:"progreso"})[w])}catch(e){}window.scrollTo(0,0)}
+$("tabRun").onclick=()=>showTab("run");$("tabScore").onclick=()=>showTab("score");$("tabProg").onclick=()=>showTab("prog");
+
+showTab(location.hash==="#progreso"?"prog":"run");
+render();
+})();
+</script>
+</body></html>

@@ -1,0 +1,420 @@
+<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Clasifica Cartas</title><style>:root{color-scheme:light;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}body{margin:0;font:14px system-ui,sans-serif}img{max-width:100%}[hidden]{display:none!important}</style></head><body>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito+Sans:opsz,wght@6..12,400;6..12,600;6..12,700&family=JetBrains+Mono:wght@400;600&display=swap">
+<style>
+/* Layout: panel del examinador (Aplicar / Progreso) + mesa de juego a pantalla completa: carta a clasificar arriba, cuatro cartas modelo abajo */
+:root{
+  --bg:#f5f3ef; --surface:#ffffff; --fg:#221e1a; --muted:#6a625a; --line:#e0dad2; --felt:#e7efe9;
+  --c0:#d6312b; --c1:#1f9d55; --c2:#e9a800; --c3:#2a6fdb; --ok:#1f9d55; --bad:#d6312b; --accent:#b5651d;
+  --f-display:"Fredoka",system-ui,sans-serif; --f-body:"Nunito Sans",system-ui,sans-serif; --f-mono:"JetBrains Mono",ui-monospace,monospace;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#161411; --surface:#211e1a; --fg:#eee9e2; --muted:#a69d93; --line:#363029; --felt:#121a15;
+  --c0:#ef5149; --c1:#3cc274; --c2:#f5c02e; --c3:#6c9ff0; --ok:#3cc274; --bad:#ef5149; --accent:#e0954f; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#161411; --surface:#211e1a; --fg:#eee9e2; --muted:#a69d93; --line:#363029; --felt:#121a15;
+  --c0:#ef5149; --c1:#3cc274; --c2:#f5c02e; --c3:#6c9ff0; --ok:#3cc274; --bad:#ef5149; --accent:#e0954f; color-scheme:dark}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{background:var(--bg);color:var(--fg);font-family:var(--f-body);font-size:15px;line-height:1.5}
+.wrap{max-width:1040px;margin:0 auto;padding-block:20px 48px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+header{display:flex;flex-wrap:wrap;align-items:center;gap:12px 24px;justify-content:space-between;margin-bottom:20px}
+.brand{display:flex;align-items:center;gap:12px}
+.brand h1{font-family:var(--f-display);font-weight:700;font-size:1.6rem;margin:0}
+.brand small{display:block;color:var(--muted);font-size:.85rem}
+.tabs{display:flex;gap:4px;background:var(--surface);border:1px solid var(--line);border-radius:999px;padding:4px}
+.tabs button{border:0;background:none;font:600 .95rem var(--f-body);color:var(--muted);padding:10px 18px;border-radius:999px;cursor:pointer;min-height:44px}
+.tabs button[aria-selected="true"]{background:var(--fg);color:var(--bg)}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.grid{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,.9fr);gap:20px}
+@media (max-width:760px){.grid{grid-template-columns:minmax(0,1fr)}}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:20px;min-width:0}
+h2{font-family:var(--f-display);font-weight:600;font-size:1.2rem;margin:0 0 12px}
+h3{font-size:.78rem;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin:18px 0 8px}
+label{display:block;font-weight:600;font-size:.88rem;margin-bottom:4px}
+input,select,textarea{width:100%;font:inherit;font-size:16px;color:var(--fg);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:10px 12px;min-height:44px}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.fields{display:flex;flex-direction:column;gap:12px}
+.check{display:flex;gap:10px;align-items:center;font-weight:600;min-height:36px}.check input{width:22px;height:22px;min-height:0}
+.btn{font:700 1rem var(--f-body);border:0;border-radius:10px;padding:12px 20px;min-height:48px;cursor:pointer;background:var(--accent);color:#fff}
+.btn.alt{background:var(--surface);color:var(--fg);border:1px solid var(--line)}
+.btns{display:flex;flex-wrap:wrap;gap:10px;margin-top:16px}
+ol.steps{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:6px;font-size:.92rem}
+.keys{display:flex;gap:8px;margin:4px 0 8px}
+.keys .mini{width:56px;height:76px}
+.spec{font-family:var(--f-mono);font-size:.8rem;color:var(--muted);display:grid;grid-template-columns:auto 1fr;gap:2px 14px;margin:0}
+.spec dt{color:var(--fg)}.spec dd{margin:0}
+.note{color:var(--muted);font-size:.85rem}
+.msg{margin-top:10px;font-size:.9rem;min-height:1.3em}.msg.err{color:var(--bad)}
+/* cartas */
+.pcard{background:#fff;border-radius:12%/9%;border:2px solid #d9d3ca;box-shadow:0 2px 0 rgba(0,0,0,.08);display:block}
+/* mesa */
+#stage{position:fixed;inset:0;z-index:50;background:var(--felt);touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;overflow:hidden;overscroll-behavior:none;display:grid;grid-template-rows:1fr auto;gap:12px;padding:calc(16px + env(safe-area-inset-top,0px)) calc(16px + env(safe-area-inset-right,0px)) calc(20px + env(safe-area-inset-bottom,0px)) calc(16px + env(safe-area-inset-left,0px))}
+.top{display:flex;align-items:center;justify-content:center;position:relative;min-height:0}
+#probe{width:min(24vmin,190px);transition:transform .45s cubic-bezier(.3,.7,.3,1),opacity .3s}
+#probe svg{width:100%;height:auto}
+.piles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:min(3vw,24px);justify-items:center}
+.kbtn{background:none;border:0;padding:6px;border-radius:16px;cursor:pointer;width:min(19vmin,170px);position:relative;touch-action:none}
+.kbtn svg{width:100%;height:auto}
+.kbtn.ok{outline:6px solid var(--ok)}.kbtn.bad{outline:6px solid var(--bad)}
+.badge{position:absolute;top:-14px;right:-10px;font-size:2rem}
+.fb{position:absolute;top:4px;left:0;right:0;text-align:center;font:700 clamp(1.5rem,4vw,2.3rem) var(--f-display);pointer-events:none}
+#stageMsg{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;text-align:center;padding:24px;background:var(--felt);z-index:2}
+#stageMsg h2{font-size:clamp(1.6rem,5vw,2.6rem)}
+#stageMsg p{font-size:1.15rem;max-width:42ch;margin:0}
+#stageMsg .examiner{font-size:.9rem;color:var(--muted);max-width:52ch}
+.exit{position:absolute;top:calc(10px + env(safe-area-inset-top,0px));right:calc(10px + env(safe-area-inset-right,0px));font:600 .8rem var(--f-body);background:var(--surface);color:var(--muted);border:1px solid var(--line);border-radius:8px;padding:8px 12px;cursor:pointer;z-index:3;opacity:.7}
+.stars{position:absolute;top:calc(12px + env(safe-area-inset-top,0px));left:calc(14px + env(safe-area-inset-left,0px));font-size:1.4rem;letter-spacing:2px}
+/* progreso */
+.toolbar{display:flex;flex-wrap:wrap;gap:12px;align-items:end;margin-bottom:16px}.toolbar > div{min-width:180px;flex:1}
+.kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:16px}
+@media (max-width:700px){.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.kpi{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:14px}
+.kpi b{display:block;font-family:var(--f-display);font-size:1.6rem;font-variant-numeric:tabular-nums}
+.kpi span{font-size:.8rem;color:var(--muted)}.kpi em{font-style:normal;font-size:.8rem;font-weight:700}
+.up{color:var(--ok)}.down{color:var(--bad)}
+.charts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin-bottom:16px}
+@media (max-width:760px){.charts{grid-template-columns:minmax(0,1fr)}}
+.chart svg{width:100%;height:auto;display:block}
+.chart svg text{fill:var(--muted);font:11px var(--f-mono)}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:.8rem;color:var(--muted);margin-top:6px}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px;vertical-align:-1px}
+.tablewrap{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:.85rem;font-variant-numeric:tabular-nums}
+th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);white-space:nowrap}
+th{font-size:.72rem;text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}
+td button{font:600 .8rem var(--f-body);background:none;border:1px solid var(--line);color:var(--fg);border-radius:6px;padding:6px 10px;cursor:pointer;min-height:34px}
+tr.sel td{background:var(--bg)}
+.empty{padding:32px;text-align:center;color:var(--muted)}
+.chip{display:inline-block;padding:1px 8px;border-radius:999px;font-size:.75rem;font-weight:700;background:var(--bg);border:1px solid var(--line)}
+.chip.warn{color:var(--c2)}
+.report{max-width:72ch}.report p{margin:0 0 12px}.report h3{margin-top:20px}
+.report .meta{font-family:var(--f-mono);font-size:.8rem;color:var(--muted);margin-bottom:14px}
+.strip{display:flex;flex-wrap:wrap;gap:3px;margin-top:8px}
+.strip i{width:14px;height:22px;border-radius:3px;display:block}
+</style>
+
+<div class="wrap">
+  <header>
+    <a href="index.html" class="back" style="font-weight:700;color:inherit;text-decoration:none;margin-right:4px" aria-label="Volver al inicio">← Inicio</a><div class="brand">
+      <span id="logo" style="width:46px;display:block"></span>
+      <div><h1>Clasifica Cartas</h1><small>Clasificación con cambio de regla (DCCS + WCST) · 2 a 6 años</small></div>
+    </div>
+    <div class="tabs" role="tablist">
+      <button role="tab" id="tabRun" aria-selected="true">Aplicar prueba</button>
+      <button role="tab" id="tabProg" aria-selected="false">Progreso</button>
+    </div>
+  </header>
+
+  <section id="viewRun" class="grid">
+    <div class="panel">
+      <h2>Nueva sesión</h2>
+      <form id="setup" class="fields">
+        <div class="row">
+          <div><label for="cid">ID del niño</label><input id="cid" required placeholder="ej. MDC-014" autocomplete="off" autocapitalize="characters"></div>
+          <div><label for="dob">Fecha de nacimiento</label><input id="dob" type="date" required></div>
+        </div>
+        <div class="row">
+          <div><label for="examiner">Examinador</label><input id="examiner" placeholder="Iniciales"></div>
+          <div><label for="setting">Lugar</label><select id="setting"><option>Sala tranquila</option><option>Aula</option><option>Casa</option><option>Consultorio</option></select></div>
+        </div>
+        <div class="row">
+          <div><label for="device">Dispositivo</label><select id="device"><option>Tablet</option><option>Computadora</option><option>Teléfono</option></select></div>
+          <div><label for="hand">Mano usada</label><select id="hand"><option>Derecha</option><option>Izquierda</option><option>No definida</option></select></div>
+        </div>
+        <div><label for="notes">Observaciones</label><textarea id="notes" rows="2" placeholder="Estado de ánimo, sueño, algo inusual hoy"></textarea></div>
+        <label class="check"><input type="checkbox" id="sound" checked> Sonidos de retroalimentación</label>
+        <label class="check"><input type="checkbox" id="doLevel3" checked> Ofrecer el nivel 3 «Adivina» si supera el nivel 2</label>
+        <div class="btns"><button type="submit" class="btn">Iniciar sesión</button></div>
+        <div class="msg" id="setupMsg"></div>
+      </form>
+    </div>
+    <div class="panel">
+      <h2>Instrucciones para el examinador</h2>
+      <p style="margin-top:0">Solo hay <b>dos cajas</b>: una <b>estrella azul</b> y un <b>corazón rojo</b>. Las cartas que aparecen son una <b>estrella roja</b> o un <b>corazón azul</b>, así que el color manda a una caja y la forma a la otra. Después de cada carta el juego dice <b>«¡Muy bien!»</b> o <b>«Uy, no va ahí»</b>.</p>
+      <div class="keys" id="keysDemo"></div>
+      <h3>Los tres niveles</h3>
+      <ol class="steps">
+        <li><b>Nivel 1 · Colores</b> (6 cartas). Diga: <i>«Este es el juego de los colores. Las rojas van aquí, las azules van aquí.»</i> Señale cada caja.</li>
+        <li><b>Nivel 2 · Formas</b> (6 cartas). Diga: <i>«¡Ahora cambiamos! Este es el juego de las formas. Las estrellas van aquí, los corazones van aquí. Ya no jugamos a los colores.»</i> Este cambio es la medida principal de flexibilidad.</li>
+        <li><b>Nivel 3 · Adivina</b> (solo si acertó 5 de 6 en el nivel 2; hasta 20 cartas). Diga: <i>«Ahora no te digo el juego. Tú adivinas, y el juego te dice si está bien.»</i> La regla cambia sola tras 4 aciertos seguidos, como en el WCST.</li>
+      </ol>
+      <h3>Consejos</h3>
+      <ol class="steps">
+        <li>Antes del nivel 1 hay 2 cartas de práctica idénticas a las cajas, para aprender a tocar.</li>
+        <li>En los niveles 1 y 2 un dibujo arriba recuerda el juego (🎨 colores / ⭐ formas). Puede repetir la regla antes de cada carta: <i>«Juego de formas: ¿dónde va esta?»</i></li>
+        <li>No diga dónde va una carta. Si se equivoca, deje que el juego dé la retroalimentación.</li>
+        <li>Si el niño no logra 5 de 6 en el nivel 1, el juego termina ahí; es normal en niños de 2–3 años.</li>
+      </ol>
+      <h3>Protocolo</h3>
+      <dl class="spec">
+        <dt>Duración</dt><dd>2–4 minutos</dd>
+        <dt>Criterio</dt><dd>5 de 6 aciertos para pasar el nivel</dd>
+        <dt>Nivel 3</dt><dd>cambio tras 4 aciertos seguidos, máx. 20 cartas, hasta 4 reglas</dd>
+        <dt>Base</dt><dd>DCCS (Zelazo, 2006) + cambio no anunciado del WCST</dd>
+      </dl>
+      <p class="note">Describe el desempeño; no constituye un diagnóstico.</p>
+    </div>
+  </section>
+
+<section id="viewProg" hidden>
+    <div class="toolbar">
+      <div><label for="pickChild">Niño</label><select id="pickChild"></select></div>
+      <div><label for="metric">Eje de las gráficas</label><select id="metric"><option value="age">Edad al evaluar</option><option value="date">Fecha de evaluación</option></select></div>
+      <button class="btn alt" id="exportAll" type="button">Exportar CSV (todas)</button>
+    </div>
+    <div id="progBody"><div class="empty panel">Cargando sesiones guardadas…</div></div>
+  </section>
+</div>
+
+<div id="stage" hidden>
+  <button class="exit" id="exitBtn" type="button">Terminar sesión</button>
+  <div class="stars" id="stars"></div>
+  <div class="cue" id="cue" hidden></div>
+  <div class="top"><div class="fb" id="fb"></div><div id="probe"></div></div>
+  <div class="piles" id="piles"></div>
+  <div id="stageMsg" hidden></div>
+</div>
+
+<style>
+.piles{grid-template-columns:repeat(2,minmax(0,1fr));gap:min(10vw,120px);max-width:760px;margin:0 auto;width:100%}
+.kbtn{width:min(30vmin,240px)}
+#probe{width:min(28vmin,220px)}
+.cue{position:absolute;top:calc(14px + env(safe-area-inset-top,0px));left:50%;transform:translateX(-50%);font:700 clamp(1.1rem,3vw,1.6rem) var(--f-display);background:var(--surface);border:3px solid var(--line);border-radius:999px;padding:6px 20px;white-space:nowrap;z-index:1}
+.lvl{display:flex;gap:6px;margin-top:6px}.lvl i{flex:1;height:10px;border-radius:5px;background:var(--line)}.lvl i.on{background:var(--c1)}
+</style>
+<script src="config.js"></script>
+<script src="store.js" data-kind="clasifica"></script>
+<script>
+(function(){
+"use strict";
+const $=id=>document.getElementById(id);
+const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const CFG={phaseN:6,pass:5,l3Max:20,l3Shift:4,l3MaxRules:4,fbMs:1300};
+// dos cajas: estrella azul (izq) y corazón rojo (der). colores: 0 rojo, 3 azul. formas: 1 estrella, 2 corazón
+const KEYS=[{c:3,s:"star"},{c:0,s:"heart"}];
+const TESTS=[{c:0,s:"star"},{c:3,s:"heart"}];
+const COL_ES={0:"roja",3:"azul"},SHP_ES={star:"estrella",heart:"corazón"};
+const RULE_ES={color:"colores",shape:"formas"};
+
+/* ---------- dibujo ---------- */
+function shape(s,fill){
+  if(s==="heart")return '<path transform="translate(50 72) scale(.82)" d="M0 42 C-40 14 -46 -16 -26 -30 C-12 -40 -2 -28 0 -20 C2 -28 12 -40 26 -30 C46 -16 40 14 0 42Z" fill="'+fill+'"/>';
+  let p="";for(let i=0;i<10;i++){const a=-Math.PI/2+i*Math.PI/5,rr=i%2?17:38;p+=(50+rr*Math.cos(a)).toFixed(1)+","+(72+rr*Math.sin(a)).toFixed(1)+" "}
+  return '<polygon points="'+p+'" fill="'+fill+'"/>';
+}
+const cardSvg=c=>'<svg class="pcard" viewBox="0 0 100 140">'+shape(c.s,"var(--c"+c.c+")")+'</svg>';
+$("logo").innerHTML=cardSvg(TESTS[0]);
+$("keysDemo").innerHTML='<span class="mini">'+cardSvg(KEYS[0])+'</span><span class="mini">'+cardSvg(KEYS[1])+'</span><span style="align-self:center;padding:0 8px">cartas:</span><span class="mini">'+cardSvg(TESTS[0])+'</span><span class="mini">'+cardSvg(TESTS[1])+'</span>';
+const keyFor=(card,rule)=>rule==="color"?KEYS.findIndex(k=>k.c===card.c):KEYS.findIndex(k=>k.s===card.s);
+
+function mulberry(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+function seq(r,n){const a=[];for(let i=0;i<n;i++)a.push(i%2);for(let i=a.length-1;i>0;i--){const j=Math.floor(r()*(i+1));[a[i],a[j]]=[a[j],a[i]]}
+  for(let i=2;i<a.length;i++)if(a[i]===a[i-1]&&a[i]===a[i-2]){a[i]=1-a[i]}return a.map(x=>TESTS[x])}
+
+/* ---------- audio ---------- */
+let AC=null;function ac(){if(!AC){try{AC=new (window.AudioContext||window.webkitAudioContext)()}catch(e){}}if(AC&&AC.state==="suspended")AC.resume();return AC}
+function tone(ok){const c=ac();if(!c||!$("sound").checked)return;const t=c.currentTime;
+  (ok?[660,880,1320]:[330,247]).forEach((f,i)=>{const o=c.createOscillator(),g=c.createGain();o.type=ok?"sine":"triangle";o.frequency.value=f;o.connect(g);g.connect(c.destination);const s=t+i*(ok?.09:.16);g.gain.setValueAtTime(.0001,s);g.gain.exponentialRampToValueAtTime(.3,s+.02);g.gain.exponentialRampToValueAtTime(.0001,s+(ok?.25:.3));o.start(s);o.stop(s+.35)})}
+
+/* ---------- ejecución ---------- */
+let run=null,resolver=null;
+const sleep=ms=>new Promise(res=>{const id=setTimeout(res,ms);run&&run.timers.push(id)});
+function showMsg(html){const m=$("stageMsg");m.innerHTML=html;m.hidden=false;return m}
+function waitBtn(html,label){return new Promise(res=>{const m=showMsg(html+'<button class="btn" id="goBtn" type="button" style="font-size:1.3rem;padding:18px 36px">'+label+'</button>');$("goBtn").onclick=()=>{m.hidden=true;res()}})}
+const EX='<p class="examiner">Examinador: lea la consigna en voz alta, señale cada caja y pulse el botón cuando el niño esté listo.</p>';
+const boxes='<div class="keys" style="justify-content:center"><span class="mini">'+cardSvg(KEYS[0])+'</span><span class="mini">'+cardSvg(KEYS[1])+'</span></div>';
+function setCue(rule){const c=$("cue");c.hidden=!rule;c.textContent=rule==="color"?"🎨 Juego de los COLORES":rule==="shape"?"⭐ Juego de las FORMAS":rule==="guess"?"❓ Adivina el juego":"";}
+function buildPiles(){$("piles").innerHTML=KEYS.map((k,i)=>'<button class="kbtn" type="button" data-k="'+i+'" aria-label="Caja '+(i+1)+'">'+cardSvg(k)+'</button>').join("");
+  $("piles").querySelectorAll(".kbtn").forEach(b=>b.addEventListener("pointerdown",e=>{e.preventDefault();if(resolver){const f=resolver;resolver=null;f(+b.dataset.k)}}))}
+window.addEventListener("keydown",e=>{if($("stage").hidden||!resolver)return;const k=e.key==="ArrowLeft"||e.key==="1"?0:e.key==="ArrowRight"||e.key==="2"?1:-1;if(k>=0){const f=resolver;resolver=null;f(k)}});
+$("stage").addEventListener("contextmenu",e=>e.preventDefault());
+$("stage").addEventListener("touchmove",e=>e.preventDefault(),{passive:false});
+
+async function present(card,correctK){
+  const probe=$("probe");probe.style.transition="none";probe.style.transform="";probe.style.opacity="1";probe.innerHTML=cardSvg(card);
+  const t0=performance.now(),onset=Date.now();
+  const k=await new Promise(res=>{resolver=res});
+  if(!run||!run.active)return null;
+  const rt=Math.round(performance.now()-t0),ok=k===correctK;
+  const btn=$("piles").children[k],pr=probe.getBoundingClientRect(),br=btn.getBoundingClientRect();
+  probe.style.transition="";probe.style.transform="translate("+(br.left+br.width/2-pr.left-pr.width/2)+"px,"+(br.top+br.height/3-pr.top-pr.height/2)+"px) scale(.7)";
+  btn.classList.add(ok?"ok":"bad");btn.insertAdjacentHTML("beforeend",'<span class="badge">'+(ok?"⭐":"✖️")+'</span>');
+  const fb=$("fb");fb.textContent=ok?"😀 ¡Muy bien!":"Uy, no va ahí";fb.style.color=ok?"var(--ok)":"var(--bad)";tone(ok);
+  await sleep(CFG.fbMs);
+  btn.classList.remove("ok","bad");const bd=btn.querySelector(".badge");bd&&bd.remove();fb.textContent="";probe.style.opacity="0";
+  await sleep(350);
+  return {k,rt,ok,onset};
+}
+async function block(level,rule,cards){let good=0;
+  for(let i=0;i<cards.length;i++){if(!run.active)return null;const card=cards[i];const ck=keyFor(card,rule);const res=await present(card,ck);if(!res)return null;
+    const other=rule==="color"?"shape":"color";const pers=res.k===keyFor(card,other)&&!res.ok;
+    run.trials.push({lv:level,n:i+1,rule,c:card.c,s:card.s,k:res.k,a:res.ok?1:0,p:pers&&level===2?1:0,rt:res.rt,on:res.onset});good+=res.ok}
+  return good}
+
+async function startSession(meta){
+  const seed=(Math.random()*4294967295)>>>0,r=mulberry(seed);
+  run={active:true,timers:[],trials:[],seed,meta,startedAt:new Date().toISOString(),t0:performance.now(),levels:{}};
+  buildPiles();setCue(null);$("stars").textContent="";$("stage").hidden=false;
+  try{const st=$("stage");await (st.requestFullscreen?st.requestFullscreen():st.webkitRequestFullscreen&&st.webkitRequestFullscreen())}catch(e){}
+  try{await screen.orientation?.lock?.("landscape")}catch(e){}
+  try{run.lock=await navigator.wakeLock?.request("screen")}catch(e){}
+  ac();
+  // práctica: cartas idénticas
+  await waitBtn('<h2>¡Vamos a ordenar cartas!</h2><p>Mira la carta y ponla en la caja donde va. Primero, cartas iguales.</p>'+boxes+EX,"Practicar");
+  for(const i of [0,1]){if(!run.active)return;const res=await present(KEYS[i],i);if(!res)return;run.trials.push({lv:0,n:i+1,rule:"same",c:KEYS[i].c,s:KEYS[i].s,k:res.k,a:res.ok?1:0,p:0,rt:res.rt,on:res.onset})}
+  // nivel 1 colores
+  if(!run.active)return;
+  await waitBtn('<h2>🎨 Juego de los COLORES</h2><p>Las cartas <b style="color:var(--c0)">rojas</b> van con el corazón rojo. Las cartas <b style="color:var(--c3)">azules</b> van con la estrella azul.</p>'+boxes+EX,"Empezar");
+  setCue("color");const g1=await block(1,"color",seq(r,CFG.phaseN));if(g1==null)return;run.levels.l1=g1;$("stars").textContent="⭐";
+  if(g1>=CFG.pass){
+    setCue(null);
+    await waitBtn('<h2>⭐ ¡Ahora cambiamos! Juego de las FORMAS</h2><p>Ya no jugamos a los colores. Las <b>estrellas</b> van con la estrella. Los <b>corazones</b> van con el corazón.</p>'+boxes+EX,"Empezar");
+    setCue("shape");const g2=await block(2,"shape",seq(r,CFG.phaseN));if(g2==null)return;run.levels.l2=g2;$("stars").textContent="⭐⭐";
+    if(g2>=CFG.pass&&meta.l3){
+      setCue(null);
+      await waitBtn('<h2>❓ ¡Adivina el juego!</h2><p>Ahora no te digo si es colores o formas. Tú adivinas y el juego te dice si está bien. ¡A veces el juego cambia!</p>'+boxes+EX,"Empezar");
+      setCue("guess");
+      let rule=r()<.5?"color":"shape",streak=0,rules=0;const cards=seq(r,CFG.l3Max);
+      for(let i=0;i<CFG.l3Max&&rules<CFG.l3MaxRules&&run.active;i++){
+        const card=cards[i],ck=keyFor(card,rule),res=await present(card,ck);if(!res)return;
+        const prev=rules>0?(rule==="color"?"shape":"color"):null;
+        run.trials.push({lv:3,n:i+1,rule,c:card.c,s:card.s,k:res.k,a:res.ok?1:0,p:prev&&!res.ok&&res.k===keyFor(card,prev)?1:0,rt:res.rt,on:res.onset,ru:rules+1});
+        if(res.ok){streak++;if(streak>=CFG.l3Shift){rules++;streak=0;rule=rule==="color"?"shape":"color";$("stars").textContent="⭐⭐"+"🌟".repeat(rules)}}else streak=0;
+      }
+      run.levels.l3=rules;
+    }
+  }
+  if(run.active)await finish(true);
+}
+async function finish(complete){
+  run.active=false;resolver=null;run.timers.forEach(clearTimeout);try{run.lock&&run.lock.release()}catch(e){}
+  const main=run.trials.filter(t=>t.lv>0);
+  if(!main.length){exitStage();$("setupMsg").textContent="La sesión terminó antes del nivel 1. No se guardó nada.";$("setupMsg").className="msg err";return}
+  const m=run.meta;
+  const doc={v:2,task:"clasifica-cartas",childId:m.cid,dob:m.dob,examiner:m.examiner,setting:m.setting,device:m.device,hand:m.hand,notes:m.notes,
+    date:run.startedAt,ageMonths:ageMonths(m.dob,run.startedAt),seed:run.seed,complete,l3Offered:m.l3,durationMs:Math.round(performance.now()-run.t0),
+    summary:summarize(run.trials),trials:run.trials};
+  showMsg('<h2>¡Terminamos! ⭐</h2><p>Guardando resultados…</p>');
+  let saved=false;try{const db=await dbP;if(db){await db.collection("sessions").add(doc);saved=true}}catch(e){console.log(e)}
+  if(!saved)localOnly.push(doc);
+  showMsg('<h2>¡Terminamos! ⭐</h2><p>'+(saved?"Resultados guardados en Progreso.":"No se pudo guardar en el registro compartido (se reintentará el envío automáticamente). Puede ver el informe en Progreso.")+'</p><p class="examiner">Nivel alcanzado: '+doc.summary.level+' de 3</p><button class="btn" id="doneBtn" type="button">Ver informe</button>');
+  $("doneBtn").onclick=()=>{exitStage();selected={id:doc.childId,date:doc.date};showTab("prog")};
+}
+function exitStage(){$("stage").hidden=true;$("stageMsg").hidden=true;$("probe").innerHTML="";setCue(null);try{document.fullscreenElement&&document.exitFullscreen()}catch(e){}try{screen.orientation?.unlock?.()}catch(e){}run=null}
+$("exitBtn").addEventListener("click",async e=>{e.stopPropagation();if(!run)return exitStage();if(run.trials.some(t=>t.lv>0))await finish(false);else{run.active=false;run.timers.forEach(clearTimeout);exitStage()}});
+
+/* ---------- puntuación ---------- */
+function summarize(tr){
+  const L=lv=>tr.filter(t=>t.lv===lv),cnt=a=>a.filter(t=>t.a).length;
+  const l1=L(1),l2=L(2),l3=L(3),rts=tr.filter(t=>t.lv>0&&t.a).map(t=>t.rt);
+  const p1=l1.length===CFG.phaseN&&cnt(l1)>=CFG.pass,p2=l2.length===CFG.phaseN&&cnt(l2)>=CFG.pass;
+  const l3rules=l3.length?Math.max(0,...l3.map(t=>t.ru))-1+(trailing(l3)>=CFG.l3Shift?1:0):null;
+  let fms=0,st=0;l3.forEach(t=>{if(t.a)st++;else{if(st>=3)fms++;st=0}});
+  const level=!p1?0:!p2?1:(l3rules!=null&&l3rules>=1?3:2);
+  return {practice:cnt(L(0)),l1:cnt(l1),l1n:l1.length,l2:cnt(l2),l2n:l2.length,l2pers:l2.filter(t=>t.p).length,
+    l3n:l3.length,l3ok:cnt(l3),l3rules:l3rules==null?null:Math.max(0,l3rules),l3pers:l3.filter(t=>t.p).length,l3fms:fms,
+    p1,p2,level,score:cnt(l1)+cnt(l2)+cnt(l3),rtOk:rts.length?rts.reduce((a,b)=>a+b,0)/rts.length:null};
+}
+function trailing(a){let s=0;for(let i=a.length-1;i>=0;i--){if(a[i].a&&a[i].ru===a[a.length-1].ru)s++;else break}return s}
+function ageMonths(dob,at){if(!dob)return null;const b=new Date(dob+"T00:00:00"),d=new Date(at);let m=(d.getFullYear()-b.getFullYear())*12+(d.getMonth()-b.getMonth());if(d.getDate()<b.getDate())m--;return m}
+const fmtAge=m=>m==null?"—":Math.floor(m/12)+" a "+(m%12)+" m";
+const fmtAgeLong=m=>m==null?"edad no registrada":Math.floor(m/12)+" años y "+(m%12)+" meses";
+const fmtMs=v=>v==null?"—":Math.round(v)+" ms";
+const fdate=d=>new Date(d).toLocaleDateString("es",{day:"numeric",month:"long",year:"numeric"});
+
+$("setup").addEventListener("submit",e=>{e.preventDefault();
+  const meta={cid:$("cid").value.trim(),dob:$("dob").value,examiner:$("examiner").value.trim(),setting:$("setting").value,device:$("device").value,hand:$("hand").value,notes:$("notes").value.trim(),l3:$("doLevel3").checked};
+  if(!meta.cid||!meta.dob){$("setupMsg").textContent="Escriba el ID del niño y su fecha de nacimiento.";$("setupMsg").className="msg err";return}
+  const age=ageMonths(meta.dob,new Date().toISOString());
+  $("setupMsg").className="msg";$("setupMsg").textContent=age!=null&&(age<24||age>=84)?"Aviso: el niño tiene "+fmtAgeLong(age)+", fuera del rango de 2 a 6 años. La sesión se aplicará igual.":"";
+  startSession(meta);
+});
+function showTab(w){$("tabRun").setAttribute("aria-selected",w==="run");$("tabProg").setAttribute("aria-selected",w==="prog");$("viewRun").hidden=w!=="run";$("viewProg").hidden=w!=="prog";if(w==="prog")render();try{history.replaceState(null,"",w==="prog"?"#progreso":"#aplicar")}catch(e){}}
+$("tabRun").onclick=()=>showTab("run");$("tabProg").onclick=()=>showTab("prog");
+
+/* ---------- datos ---------- */
+let sessions=[],localOnly=[],loaded=false,loadErr=null,selected=null;
+const dbP=(window.claude&&window.claude.use?window.claude.use("db"):Promise.resolve(null)).catch(()=>null);
+dbP.then(db=>{
+  if(!db){loaded=true;loadErr="";render();return}
+  const to=setTimeout(()=>{if(!loaded){loadErr="Las sesiones guardadas están tardando en cargar.";render()}},10000);
+  db.collection("sessions").orderBy("date","asc").onSnapshot(snap=>{clearTimeout(to);loaded=true;loadErr=null;sessions=snap.docs.map(d=>d.data()).filter(d=>d.v===2);render()},()=>{clearTimeout(to);loaded=true;loadErr="No se pudieron cargar las sesiones guardadas.";render()});
+});
+const all=()=>sessions.concat(localOnly);
+
+/* ---------- informe ---------- */
+const LEVEL_ES=["no superó el nivel 1 (colores)","superó el nivel 1 (colores) pero no el cambio a formas","superó el cambio de regla (nivel 2)","descubrió por sí mismo cambios de regla no anunciados (nivel 3)"];
+function reportText(s,prev){
+  const S=s.summary,o=[];
+  o.push('<div class="meta">'+esc(s.childId)+' · '+esc(fdate(s.date))+' · '+esc(fmtAgeLong(s.ageMonths))+' · '+esc(s.device||"")+' · '+esc(s.setting||"")+(s.examiner?' · examinador '+esc(s.examiner):'')+'</div>');
+  o.push('<h3>Resumen general</h3><p>'+esc(s.childId)+' <b>'+LEVEL_ES[S.level]+'</b>. Nivel alcanzado: '+S.level+' de 3, con '+S.score+' cartas bien clasificadas en total'+(s.complete?'':' (la sesión se terminó antes de tiempo)')+'. En la práctica con cartas iguales acertó '+S.practice+' de 2'+(S.practice<2?'; puede que aún no domine el manejo de la tarea':'')+'.</p>');
+  o.push('<h3>Nivel 1 · Juego de los colores</h3><p>Clasificó bien '+S.l1+' de '+S.l1n+' cartas por color. '+(S.p1?'Comprendió y siguió la primera regla.':'No alcanzó el criterio de 5 de 6, por lo que no pasó al cambio de regla. En niños de 2 a 3 años esto es frecuente.')+'</p>');
+  if(S.l2n)o.push('<h3>Nivel 2 · Cambio a formas (flexibilidad)</h3><p>Tras anunciarle el cambio, clasificó bien '+S.l2+' de '+S.l2n+' cartas por forma. '+(S.l2pers?'En '+S.l2pers+' '+(S.l2pers===1?'carta':'cartas')+' siguió usando el color, la regla anterior (errores perseverativos). ':'')+(S.p2?'Logró cambiar de regla: es el resultado esperado hacia los 4 años.':S.l2pers>=4?'Siguió clasificando por color aunque se le dijo que el juego había cambiado. Es el patrón típico de los 3 años, cuando aún cuesta soltar una regla aprendida.':'No alcanzó el criterio de 5 de 6 tras el cambio.')+'</p>');
+  if(S.l3n)o.push('<h3>Nivel 3 · Adivina el juego (cambio no anunciado)</h3><p>Sin decirle la regla, clasificó bien '+S.l3ok+' de '+S.l3n+' cartas y descubrió '+S.l3rules+' '+(S.l3rules===1?'regla':'reglas')+' guiándose solo por la retroalimentación. '+(S.l3pers?'Cometió '+S.l3pers+' errores perseverativos tras los cambios. ':'No mostró perseveración tras los cambios. ')+(S.l3fms?'Perdió la regla '+S.l3fms+' '+(S.l3fms===1?'vez':'veces')+' después de 3 o más aciertos seguidos.':'')+'</p>');
+  else if(S.p2)o.push('<h3>Nivel 3</h3><p>'+(s.l3Offered?'No llegó a aplicarse.':'No se ofreció en esta sesión.')+'</p>');
+  o.push('<p>Tiempo medio para clasificar bien una carta: '+fmtMs(S.rtOk)+'.</p>');
+  if(prev){const P=prev.summary;o.push('<h3>Comparación con la sesión anterior</h3><p>Respecto al '+esc(fdate(prev.date))+' ('+esc(fmtAgeLong(prev.ageMonths))+'): nivel '+P.level+' → '+S.level+', cartas bien clasificadas '+P.score+' → '+S.score+', errores perseverativos tras el cambio '+P.l2pers+' → '+S.l2pers+'.</p>')}
+  if(s.notes)o.push('<h3>Observaciones del examinador</h3><p>'+esc(s.notes)+'</p>');
+  o.push('<p class="note">Basada en el DCCS (Zelazo, 2006) con un nivel de cambio no anunciado inspirado en el WCST. Referencia orientativa: la mayoría de niños de 3 años persevera en el nivel 2 y la mayoría de 4–5 años lo supera. Describe el desempeño; no constituye un diagnóstico.</p>');
+  return o.join("");
+}
+
+/* ---------- vista progreso ---------- */
+function render(){
+  if($("viewProg").hidden&&loaded)return;
+  const body=$("progBody"),list=all(),sel=$("pickChild");
+  const ids=[...new Set(list.map(s=>s.childId))].sort(),prevSel=sel.value;
+  sel.innerHTML=ids.map(i=>'<option>'+esc(i)+'</option>').join("");
+  if(selected&&ids.includes(selected.id))sel.value=selected.id;else if(ids.includes(prevSel))sel.value=prevSel;
+  if(!loaded){body.innerHTML='<div class="empty panel">Cargando sesiones guardadas…</div>';return}
+  if(!ids.length){body.innerHTML='<div class="empty panel"><b>Aún no hay sesiones.</b><br>'+(loadErr?esc(loadErr)+'<br>':'')+'Aplique una sesión desde «Aplicar prueba». Aquí verá el informe escrito de cada sesión y la evolución de cada niño de los 2 a los 6 años.</div>';return}
+  const ss=list.filter(s=>s.childId===sel.value).sort((a,b)=>a.date<b.date?-1:1);
+  let idx=selected?ss.findIndex(s=>s.date===selected.date):-1;if(idx<0)idx=ss.length-1;
+  const cur=ss[idx],first=ss[0],last=ss[ss.length-1];
+  const delta=(k,better)=>{if(ss.length<2)return"";const a=first.summary[k],b=last.summary[k];if(a==null||b==null)return"";const d=b-a,good=better==="up"?d>0:d<0;return '<em class="'+(d===0?"":good?"up":"down")+'">'+(d>0?"+":"")+d+' desde la 1.ª</em>'};
+  body.innerHTML=(loadErr?'<p class="msg err">'+esc(loadErr)+'</p>':'')+
+    '<div class="panel" style="margin-bottom:16px"><h2>Informe de la sesión</h2><div class="report" id="rep">'+reportText(cur,idx>0?ss[idx-1]:null)+'</div><div class="btns"><button class="btn alt" type="button" id="copyRep">Copiar informe</button><button class="btn alt" type="button" id="csvCur">Descargar CSV de esta sesión</button></div><div class="msg" id="repMsg"></div></div>'+
+    '<div class="panel" style="margin-bottom:16px"><h2>Esta sesión, carta por carta</h2>'+strip(cur)+'</div>'+
+    '<div class="kpis">'+kpi(cur.summary.level+" / 3","Nivel alcanzado",delta("level","up"))+kpi(cur.summary.l1+" / "+cur.summary.l1n,"Nivel 1 colores","")+kpi(cur.summary.l2n?cur.summary.l2+" / "+cur.summary.l2n:"—","Nivel 2 formas (cambio)","")+kpi(cur.summary.l2pers,"Perseveraciones tras el cambio",delta("l2pers","down"))+'</div>'+
+    '<div class="charts"><div class="panel chart"><h2>Nivel alcanzado a lo largo de los años</h2>'+lineChart(ss,[["level","Nivel","var(--c1)"]],0,3)+'</div>'+
+    '<div class="panel chart"><h2>Cartas bien clasificadas</h2>'+lineChart(ss,[["l1","Nivel 1","var(--c0)"],["l2","Nivel 2","var(--c3)"]],0,6)+'</div></div>'+
+    '<div class="panel"><h2>Sesiones de '+esc(sel.value)+'</h2><div class="tablewrap"><table><thead><tr><th>Fecha</th><th>Edad</th><th>Nivel</th><th>Colores</th><th>Formas</th><th>Persev.</th><th>Adivina</th><th>Estado</th><th></th></tr></thead><tbody>'+
+    ss.map((s,i)=>({s,i})).reverse().map(({s,i})=>'<tr'+(i===idx?' class="sel"':'')+'><td>'+esc(new Date(s.date).toLocaleDateString("es"))+'</td><td>'+fmtAge(s.ageMonths)+'</td><td>'+s.summary.level+'</td><td>'+s.summary.l1+'/'+s.summary.l1n+'</td><td>'+(s.summary.l2n?s.summary.l2+'/'+s.summary.l2n:'—')+'</td><td>'+s.summary.l2pers+'</td><td>'+(s.summary.l3n?s.summary.l3rules+' reglas':'—')+'</td><td><span class="chip'+(s.complete?'':' warn')+'">'+(s.complete?'completa':'terminada antes')+'</span></td><td><button type="button" data-open="'+esc(s.date)+'">Ver informe</button></td></tr>').join("")+
+    '</tbody></table></div><p class="note">Para comparar bien, repita la prueba cada 6 meses en el mismo lugar y dispositivo.</p></div>';
+  body.querySelectorAll("[data-open]").forEach(b=>b.onclick=()=>{selected={id:sel.value,date:b.dataset.open};render();window.scrollTo({top:0,behavior:"smooth"})});
+  $("csvCur").onclick=()=>saveCsv([cur],"clasifica_"+cur.childId+"_"+cur.date.slice(0,10)+".csv");
+  $("copyRep").onclick=()=>{const el=$("rep");navigator.clipboard.writeText(el.innerText).then(()=>{$("repMsg").textContent="Informe copiado."},()=>{const r=document.createRange();r.selectNodeContents(el);const s=getSelection();s.removeAllRanges();s.addRange(r);$("repMsg").textContent="Texto seleccionado; cópielo con el menú del dispositivo."})};
+}
+function kpi(v,l,d){return '<div class="kpi"><b>'+esc(v)+'</b><span>'+l+'</span><br>'+d+'</div>'}
+function strip(s){const col={color:"var(--c0)",shape:"var(--c3)",same:"var(--muted)"};
+  return '<div class="strip">'+s.trials.map(t=>'<i title="Nivel '+t.lv+' · '+(RULE_ES[t.rule]||"práctica")+' · '+(t.a?'acierto':(t.p?'error perseverativo':'error'))+'" style="background:'+(t.a?col[t.rule]:'transparent')+';border:2px solid '+col[t.rule]+(t.p?';outline:2px solid var(--fg);outline-offset:-6px':'')+'"></i>').join("")+'</div><div class="legend"><span><i style="background:var(--muted)"></i>Práctica</span><span><i style="background:var(--c0)"></i>Regla color</span><span><i style="background:var(--c3)"></i>Regla forma</span><span>Relleno = acierto · hueco = error · punto central = error perseverativo</span></div>'}
+function lineChart(ss,series,y0,y1){
+  const W=460,H=220,L=36,R=12,T=12,B=34,byAge=$("metric").value==="age";
+  const xs=ss.map((s,i)=>byAge&&s.ageMonths!=null?s.ageMonths:(byAge?i:new Date(s.date).getTime()));
+  let x0=Math.min(...xs),x1=Math.max(...xs);if(x0===x1){x0-=1;x1+=1}
+  const X=x=>L+(x-x0)/(x1-x0)*(W-L-R),Y=y=>T+(1-(y-y0)/(y1-y0))*(H-T-B);
+  let g="";for(let v=y0;v<=y1;v++)g+='<line x1="'+L+'" x2="'+(W-R)+'" y1="'+Y(v)+'" y2="'+Y(v)+'" stroke="var(--line)"/><text x="'+(L-6)+'" y="'+(Y(v)+4)+'" text-anchor="end">'+v+'</text>';
+  const ticks=ss.length<=6?ss.map((s,i)=>i):[0,Math.floor((ss.length-1)/2),ss.length-1];
+  ticks.forEach(i=>{const s=ss[i];g+='<text x="'+X(xs[i])+'" y="'+(H-12)+'" text-anchor="middle">'+esc(byAge?fmtAge(s.ageMonths):new Date(s.date).toLocaleDateString("es",{month:"short",year:"2-digit"}))+'</text>'});
+  series.forEach(([k,,c])=>{const p=ss.map((s,i)=>[X(xs[i]),s.summary[k]]).filter(q=>q[1]!=null).map(q=>[q[0],Y(q[1])]);if(p.length>1)g+='<polyline fill="none" stroke="'+c+'" stroke-width="2.5" points="'+p.map(q=>q.join(",")).join(" ")+'"/>';p.forEach((q,i)=>g+='<circle cx="'+q[0]+'" cy="'+q[1]+'" r="'+(i===p.length-1?5:3.5)+'" fill="'+c+'" stroke="var(--surface)" stroke-width="1.5"/>')});
+  return '<svg viewBox="0 0 '+W+' '+H+'" role="img">'+g+'</svg><div class="legend">'+series.map(([,l,c])=>'<span><i style="background:'+c+'"></i>'+l+'</span>').join("")+'</div>';
+}
+$("pickChild").onchange=()=>{selected=null;render()};$("metric").onchange=render;
+
+/* ---------- CSV ---------- */
+const COLS=["participant_id","date_of_birth","session_date","age_months","device","seed","level","trial_number","rule","card_color","card_shape","chosen_box","correct","perseverative_error","level3_rule_number","rt_ms","stimulus_onset_epoch"];
+const q=v=>{v=v==null?"":String(v);return /[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};
+function rows(s){return s.trials.map(t=>[s.childId,s.dob,s.date,s.ageMonths,s.device,s.seed,t.lv===0?"practice":t.lv,t.n,t.rule,COL_ES[t.c],SHP_ES[t.s],t.k===0?"blue_star":"red_heart",t.a,t.p,t.ru||"",t.rt,t.on])}
+async function saveCsv(list,name){const text=[COLS].concat(...list.map(rows)).map(r=>r.map(q).join(",")).join("\n");
+  try{const d=await window.claude.use("downloads");if(!d)throw 0;await d.save({filename:name,data:new Blob([text],{type:"text/csv"})})}
+  catch(e){const ta=document.createElement("textarea");ta.rows=6;ta.value=text;ta.readOnly=true;$("progBody").prepend(ta);ta.select()}}
+$("exportAll").onclick=()=>{const l=all();if(l.length)saveCsv(l,"clasifica_todas_las_sesiones.csv")};
+
+showTab(location.hash==="#progreso"?"prog":"run");
+render();
+})();
+</script>
+</body></html>
